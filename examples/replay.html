@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SkyWiggle · Six decisions</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f7fc;color:#14254c;font:16px/1.5 system-ui,sans-serif;margin:0 auto;padding:28px;max-width:1160px}
+header{display:flex;align-items:center;justify-content:space-between;gap:15px}strong{font-weight:900;letter-spacing:-1.1px;font-size:26px}small{letter-spacing:2px;font:600 12px ui-monospace,monospace;color:#3253be}
+h1{font-size:clamp(26px,4.4vw,50px);line-height:1.08;letter-spacing:-.04em;margin:36px 0 12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 255px;gap:20px;margin-top:24px;align-items:start}
+article,aside{background:white;border:1px solid #dce3f2;padding:12px;border-radius:20px}
+figure{position:relative;margin:0}img{width:100%;display:block;border-radius:12px}
+#point{position:absolute;transform:translate(-50%,-50%);background:#dbff4b;color:#1a2f74;box-shadow:0 0 0 7px #264df330;border:3px solid #2443d5;
+border-radius:50%;height:clamp(20px,4vw,42px);aspect-ratio:1;font:bold 22px/1 monospace;align-items:center;justify-content:center;pointer-events:none}
+aside button,footer{display:flex;align-items:center;justify-content:space-between;width:100%;gap:4px}
+button{cursor:pointer;border:none;border-radius:10px;padding:13px 10px;background:white;color:inherit;font:inherit;font-weight:600}button[aria-current=true]{background:#244aec;color:white}button:disabled{opacity:.45;cursor:default}button:hover:not(:disabled){outline:2px solid #92a7ff}code{font:13px monospace}
+footer{padding:12px 4px 0}footer button{padding:8px 15px;background:#ebf0fb}#next{background:#dcff4d}p{color:#52617b}aside p{font-size:14px;margin:14px 8px 4px}a{color:#244aec}
+@media(max-width:810px){body{padding:14px}main{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr}aside p{grid-column:1/-1}button{font-size:14px;padding:9px 6px}code{font-size:11px}}
+</style>
+<header><strong>SkyWiggle</strong><small>CPU / APPLE M5</small></header>
+<h1>Find the yellow number.<br>Press its key.</h1>
+<p>在右边向下滚动找到黄色编号后按另一边的对应数字</p>
+<main>
+<article>
+<figure><img id="screen" alt="A keypad beside a dispatch log" src="frame0.png"><div id="point"></div></figure>
+<footer><button id="prev">← Back</button><b id="status" aria-live="polite"></b><button id="next">Next →</button></footer>
+</article>
+<aside id="timeline"></aside>
+</main>
+<p>A recorded run on six synthetic screens. The marker shows model output. Step with ← and →. Open <a href="trace.json">the trace</a> or run <code>python3 skywiggle.py demo</code> to repeat inference.</p>
+<script>
+const trace=[{"frame":0,"op":"wheel","direction":1,"xy":[1080,450],"intent":25,"number":10,"p":0.9997003078460693,"delta":0},{"frame":1,"op":"wheel","direction":1,"xy":[1080,450],"intent":25,"number":10,"p":0.9998393058776855,"delta":4396},{"frame":2,"op":"wheel","direction":1,"xy":[1080,450],"intent":25,"number":10,"p":0.999890923500061,"delta":4709},{"frame":3,"op":"wheel","direction":1,"xy":[1080,450],"intent":25,"number":10,"p":0.9999393224716187,"delta":4526},{"frame":4,"op":"point","query":6,"xy":[540,492],"strength":7.153,"tiles":71,"intent":29,"number":6,"p":0.9999598264694214,"delta":44265},{"frame":5,"op":"done","intent":23,"number":6,"p":0.9999237060546875,"delta":588}];
+const get=id=>document.getElementById(id);
+let step=0;
+function show(i){
+ step=Math.max(0,Math.min(i,trace.length-1));
+ const row=trace[step], p=get('point');
+ get('screen').src='frame'+row.frame+'.png';
+ get('status').textContent=(step+1)+' / '+trace.length;
+ get('prev').disabled=step===0;
+ get('next').textContent=step===5?'Restart':'Next →';
+ p.style.display=row.xy?'flex':'none';
+ if(row.xy){p.style.left=100*row.xy[0]/1440+'%';p.style.top=100*row.xy[1]/900+'%';p.textContent=row.op==='point'?'•':'↓'}
+ document.querySelectorAll('aside button').forEach((b,n)=>b.setAttribute('aria-current',n===step));
+}
+trace.forEach((row,i)=>{
+ const b=document.createElement('button');
+ b.textContent=(i+1)+'  '+(row.op==='point'?'Click '+row.query:row.op==='done'?'Done':'Scroll');
+ b.onclick=()=>show(i);get('timeline').append(b);
+});
+const note=document.createElement('p');note.textContent='Replay only. This page uses local files and sends no desktop input.';get('timeline').append(note);
+get('prev').onclick=()=>show(step-1);get('next').onclick=()=>show((step+1)%6);
+document.onkeydown=e=>{if(e.key==='ArrowRight')show(step+1);if(e.key==='ArrowLeft')show(step-1)};show(4);
+</script>
+</html>

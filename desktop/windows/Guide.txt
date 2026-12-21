@@ -1,0 +1,24 @@
+SkyWiggle Desktop · Windows x64
+中文说明见 Guide.zh-CN.txt。
+
+Try the practice window on an isolated desktop first. SkyWiggle reads the selected window and can send real clicks, scrolling and keystrokes. Avoid payment, deletion, permission prompts, sensitive text and sending messages. Stopping cannot undo actions already sent.
+
+Start
+Use an x64 PC with AVX2 and FMA, .NET Framework 4.8 and the VC++ x64 runtime. The app is unsigned. Check SkyWiggle-Windows-x64.zip against SHA256SUMS. Quit SkyWiggle, extract the entire ZIP to a fresh folder and open SkyWiggle.exe there. Keep the files together.
+
+Interface and controls
+The interface is in English. You can type supported English or Chinese commands. Dictation supports Mandarin only.
+Press Esc in the command bar to stop pending work, clear the target and minimize the bar. Restore it from the Windows taskbar. Press Alt+F4 in the bar to quit.
+
+Keyboard
+• Type practice and press Enter to open the practice window.
+• Type open Notepad and press Enter to request an application. You can also type 打开记事本. Try open D:\Reports with an existing local folder. Check the full path before confirming an ambiguous match.
+• Press Ctrl+L to choose a target and keep it visible. In the practice window, try scroll down or click 6. The corresponding Chinese commands are 向下滚动 and 点击6键. Press Enter to preview. Check the target and marker before confirming a click.
+• Use one command at a time. Type scan to show numbered regions, then try click #3 for region 3. Try click "Help" for a short label. For text, select a window with a supported native field and try type "hello". Check the exact text and destination before granting permission. Some commands and labels are blocked.
+
+Mandarin dictation
+Click the microphone and speak a short Mandarin command. Dictation fills in a draft. Check the wording and submit separately.
+After about 700 ms of silence you can finish with the displayed control or Enter. Further speech may withdraw a pending draft. Listening ends automatically after about 1.6 seconds of silence. A correction spoken after finishing may be missed.
+Check negatives, names and the last words. If the draft is locked, edit the wording or start a fresh dictation. Focusing the box, adding spaces or punctuation, or undoing a change will not unlock an old draft. Do not rely on a spoken stop command.
+
+The bundled models run locally on the CPU. Offline checks do not establish live microphone accuracy or behavior in your applications.

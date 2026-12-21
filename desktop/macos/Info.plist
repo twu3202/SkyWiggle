@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>SkyWiggle Desktop</string>
+	<key>CFBundleExecutable</key>
+	<string>SkyWiggleDesktop</string>
+	<key>CFBundleIconFile</key>
+	<string>SkyWiggle.icns</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.skywiggle.desktop.mac</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>SkyWiggle Desktop</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.3.0</string>
+	<key>CFBundleVersion</key>
+	<string>22</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Dictate a command to review locally before submitting it.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Prepare command drafts using speech assets already installed on this Mac.</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>List eligible windows and preview the selected window before acting.</string>
+	<key>NSAccessibilityUsageDescription</key>
+	<string>Send approved input and verify editor focus before typing.</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+	</array>
+</dict>
+</plist>

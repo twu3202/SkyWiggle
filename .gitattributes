@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.npz -text
+*.png -text
+*.icns -text
+*.ico -text
+*.bin -text
+*.LICENSE -text whitespace=cr-at-eol
+*.txt -text whitespace=cr-at-eol

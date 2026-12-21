@@ -1,0 +1,4 @@
+"NSMicrophoneUsageDescription" = "点麦克风后，将你说的话在本机转换成待核对的指令。";
+"NSSpeechRecognitionUsageDescription" = "使用本机已安装的听写资源生成指令草稿。";
+"NSScreenCaptureUsageDescription" = "列出可选窗口，读取你选中的窗口并核对动作落点。";
+"NSAccessibilityUsageDescription" = "仅在确认后发送窗口输入，并检查能否在目标文本区安全输入。";

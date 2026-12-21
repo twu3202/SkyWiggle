@@ -1,0 +1,77 @@
+[
+  {
+    "frame": 0,
+    "op": "wheel",
+    "direction": 1,
+    "xy": [
+      1080,
+      450
+    ],
+    "intent": 25,
+    "number": 10,
+    "p": 0.9997003078460693,
+    "delta": 0
+  },
+  {
+    "frame": 1,
+    "op": "wheel",
+    "direction": 1,
+    "xy": [
+      1080,
+      450
+    ],
+    "intent": 25,
+    "number": 10,
+    "p": 0.9998393058776855,
+    "delta": 4396
+  },
+  {
+    "frame": 2,
+    "op": "wheel",
+    "direction": 1,
+    "xy": [
+      1080,
+      450
+    ],
+    "intent": 25,
+    "number": 10,
+    "p": 0.999890923500061,
+    "delta": 4709
+  },
+  {
+    "frame": 3,
+    "op": "wheel",
+    "direction": 1,
+    "xy": [
+      1080,
+      450
+    ],
+    "intent": 25,
+    "number": 10,
+    "p": 0.9999393224716187,
+    "delta": 4526
+  },
+  {
+    "frame": 4,
+    "op": "point",
+    "query": 6,
+    "xy": [
+      540,
+      492
+    ],
+    "strength": 7.153,
+    "tiles": 71,
+    "intent": 29,
+    "number": 6,
+    "p": 0.9999598264694214,
+    "delta": 44265
+  },
+  {
+    "frame": 5,
+    "op": "done",
+    "intent": 23,
+    "number": 6,
+    "p": 0.9999237060546875,
+    "delta": 588
+  }
+]

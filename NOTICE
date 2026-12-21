@@ -1,0 +1,25 @@
+SkyWiggle
+Copyright 2026 SkyWiggle contributors
+
+This distribution includes the project's source, learned inference tensors,
+original vector artwork and six synthetic interface fixtures. See LICENSE
+for the Apache License, Version 2.0 terms on this distribution.
+
+The visual controller uses a small student initialization from an earlier
+distillation experiment with an INT4 quantization of Qwen4-35B-A3B.
+The teacher is attributed to the Qwen team, Alibaba Cloud.
+https://huggingface.co/Qwen/Qwen4-35B-A3B
+The visual student has separate weights. No teacher checkpoint is included.
+
+Mandarin command models were trained on synthetic speech produced with
+the icefall AISHELL-3 VITS model via sherpa-onnx. Credit to the respective
+projects and to Yao Shi et al., AISHELL-3, Beijing Shell Shell Technology.
+https://www.openslr.org/93/
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
+No synthesis model, original speech, generated waveform or speaker recording
+is distributed. Other voices used for evaluation do not enter these weights.
+
+The model and command-line demo use NumPy and Pillow. The Windows release
+includes separately licensed speech runtimes and models. Their terms and
+attributions accompany the Windows download. The macOS app uses Apple
+system frameworks. The upstream teacher license is in docs/desktop/Qwen4.LICENSE.

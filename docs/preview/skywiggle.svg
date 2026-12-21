@@ -1,0 +1,36 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 310" width="1200" height="310" role="img" aria-labelledby="title desc">
+<title id="title">SkyWiggle — They dive. We wiggle.</title>
+<desc id="desc">A lime-green worm in skydiving goggles follows a mouse pointer through a blue sky.</desc>
+<defs>
+ <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#284cf2"/><stop offset="1" stop-color="#1479ff"/></linearGradient>
+ <path id="cloud" d="M0 66a39 39 0 0 1 40-38a54 54 0 0 1 100 12a29 29 0 0 1 52 22a42 42 0 0 1 36 42H0z"/>
+ <path id="worm" d="M747 159 C815 245 810 65 880 129 S913 229 991 147"/>
+</defs>
+<rect width="1200" height="310" rx="22" fill="url(#sky)"/>
+<g fill="#8edcff" opacity=".36"><use xlink:href="#cloud" x="493" y="256"/><use xlink:href="#cloud" x="956" y="-65"/><use xlink:href="#cloud" x="-84" y="245"/></g>
+<g stroke="#aff1ff" stroke-width="4" stroke-linecap="round"><path d="M663 121h33m-35 20h46M691 217h97m169 33h76m-42 15h21m66-198h43M515 69h61m-41-16h17"/></g>
+<g font-family="Arial, Helvetica, sans-serif" fill="#fff">
+<text x="68" y="71" font-size="19" font-weight="bold" letter-spacing="4">PIXELS TO CLICKS</text>
+<text x="61" y="187" font-size="111" font-weight="900" letter-spacing="-6" fill="#132669">SkyWiggle</text>
+<text x="61" y="181" font-size="111" font-weight="900" letter-spacing="-6">Sky<tspan fill="#dbff49">Wiggle</tspan></text>
+<text x="69" y="248" font-size="30" font-weight="bold">They dive. We wiggle.</text>
+</g>
+<g fill="none" stroke-linecap="round">
+<use xlink:href="#worm" stroke="#101d49" stroke-width="67"/>
+<use xlink:href="#worm" stroke="#b6f436" stroke-width="55"/>
+<use xlink:href="#worm" stroke="#ddff5b" stroke-width="37" transform="translate(0 -8)"/>
+<path d="M780 162l1 39m42-80 34 27m22 12 30-22m5 61 16-33" stroke="#82c42c" stroke-width="6"/>
+</g>
+<g transform="rotate(-14 996 132)" stroke="#101d49" stroke-width="6" stroke-linejoin="round">
+<path d="M960 104Q950 66 931 64M1004 93Q1018 49 1006 44" fill="none"/>
+<circle cx="931" cy="64" r="9" fill="#ff846d"/><circle cx="1006" cy="44" r="9" fill="#ff846d"/>
+<ellipse cx="994" cy="137" rx="58" ry="55" fill="#d7ff4d"/>
+<path d="M939 121h98" stroke-width="17"/>
+<g fill="white"><ellipse cx="987" cy="122" rx="25" ry="27"/><ellipse cx="1030" cy="122" rx="24" ry="27"/></g>
+<g fill="#101d49" stroke="none"><ellipse cx="999" cy="124" rx="7" ry="12"/><ellipse cx="1041" cy="124" rx="7" ry="12"/></g>
+<path d="M991 159q18 21 36-2" fill="none" stroke-width="5" stroke-linecap="round"/>
+<ellipse cx="968" cy="152" rx="11" ry="5" fill="#ff9071" stroke="none"/>
+</g>
+<path d="M1082 160l17 83 16-24 21 30 18-14-23-28 29-6z" fill="white" stroke="#101d49" stroke-width="6" stroke-linejoin="round"/>
+<g fill="#fff"><path d="m699 43 5 15 15 5-15 5-5 15-5-15-15-5 15-5zM1117 98l4 11 12 5-12 4-4 12-5-12-11-4 11-5zM860 235l5 13 12 5-12 4-5 12-4-12-13-4 13-5z"/></g>
+</svg>

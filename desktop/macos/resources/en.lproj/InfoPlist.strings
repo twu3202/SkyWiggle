@@ -1,0 +1,4 @@
+"NSMicrophoneUsageDescription" = "Dictate a command to review locally before submitting it.";
+"NSSpeechRecognitionUsageDescription" = "Prepare command drafts using speech assets already installed on this Mac.";
+"NSScreenCaptureUsageDescription" = "List eligible windows and preview the selected window before acting.";
+"NSAccessibilityUsageDescription" = "Send approved input and verify editor focus before typing.";

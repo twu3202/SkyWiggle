@@ -1,0 +1,35 @@
+# SkyWiggle Desktop for Windows x64
+
+SkyWiggle reads a selected window and can send real clicks, scrolling and keystrokes. Start with the practice window on an isolated desktop. Avoid sensitive content, payments and irreversible actions. Esc stops pending work, but cannot undo input already sent.
+
+## Run the portable app
+
+Use a Windows x64 PC with AVX2 and FMA, .NET Framework 4.8 and the Visual C++ x64 runtime. The app is unsigned. Compare the SHA-256 of `SkyWiggle-Windows-x64.zip` with the published checksum. Quit SkyWiggle, extract the entire archive to a fresh directory, and open `SkyWiggle.exe` there.
+
+Type `practice` and press Enter. Press Ctrl+L to select the practice window. Try `click 6`, press Enter to preview, then check the window and marker before confirming. In the command bar, Esc clears the target and minimizes the bar. Restore it from the taskbar or press Alt+F4 in the bar to quit.
+
+The interface is in English. Supported typed commands can be English or Chinese. The microphone produces a Mandarin draft for manual review and submission. Check the final words, negatives and names before submitting. See the [English guide](Guide.txt) or [中文说明](Guide.zh-CN.txt).
+
+## Build from source
+
+Use an x64 MSVC developer command prompt with C++20 support and a Windows SDK with C++/WinRT headers. Put Python 3.10 or later with NumPy, the .NET 8 runtime, and the NuGet CLI on PATH. Run these commands from `desktop\windows`.
+
+```bat
+nuget install packages.config -OutputDirectory build\packages -ExcludeVersion -NonInteractive
+python build.py
+```
+
+The first command restores compiler and reference packages. For offline compilation, put the four packages listed in [packages.config](packages.config) in separate directories under `build\packages`, each named after its package ID without a version suffix. The compiler runs on .NET 8 and targets .NET Framework 4.8. Use `python build.py --managed-only` to compile the two executables without MSVC.
+
+[build.py](build.py) compiles the command bar, practice window, visual engine and capture library. The visual engine uses [the shared tensor packer](../../native/pack.py) with the repository's `loopnet` and `training` directories. The build never starts the app. Output goes to `build\bin`.
+
+## Assemble a local build
+
+Start with a separate, freshly extracted copy of the matching verified portable archive. Copy only the following files from `build\bin` into the folder containing `SkyWiggle.exe`, replacing their counterparts.
+
+- `SkyWiggle.exe`, `SkyWiggle.exe.config`, `SkyWiggle.ico` and `Practice.exe`
+- `SkyVision.dll` and `SkyCapture.dll` for a full native build
+
+Keep the archive's `Commands.bin`, `asr`, `large`, `checks`, `sherpa-onnx-c-api.dll`, `onnxruntime.dll`, notices and licenses together. These runtime assets come from the portable archive. See its `ThirdParty.txt` for speech dependencies and attribution. The local build uses CPU dictation only.
+
+The public source omits development harnesses and uses descriptive names for the speech and draft classes. Compiler versions and source layout can change binary hashes. The published checksums apply to the unmodified archive and its contents.

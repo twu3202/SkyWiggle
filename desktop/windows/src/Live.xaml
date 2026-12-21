@@ -1,0 +1,158 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SkyWiggle Desktop" Width="610" SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
+        Background="Transparent" WindowStartupLocation="Manual" ShowInTaskbar="True"
+        Foreground="#192436" Language="en-US" FontFamily="Segoe UI" FontSize="14"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="#293B5B"/>
+      <Setter Property="Background" Value="#EBEFF8"/>
+      <Setter Property="Padding" Value="13,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="Button">
+          <Border Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".83"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value=".68"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".43"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="#DCE1EB"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="19"/>
+      <Setter Property="Margin" Value="0,0,0,7"/>
+      <Setter Property="Padding" Value="15,12"/>
+      <Setter Property="Effect"><Setter.Value><DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity=".19" Color="#0F172A"/></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Round" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Height" Value="36"/>
+      <Setter Property="MinWidth" Value="36"/>
+      <Setter Property="Padding" Value="9,0"/>
+      <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="Button">
+          <Border x:Name="Body" CornerRadius="18" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Body" Property="Opacity" Value=".77"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Body" Property="Opacity" Value=".56"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".42"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <Border x:Name="Layout" Padding="12">
+   <StackPanel>
+    <Border x:Name="Apps" Style="{StaticResource Card}" Visibility="Collapsed" Padding="12,9">
+      <DockPanel>
+        <Button x:Name="CancelApp" DockPanel.Dock="Right" Content="Cancel" Margin="6,0,0,0"/>
+        <ComboBox x:Name="AppChoices" AutomationProperties.Name="Choose an app or folder" Padding="9,5" MaxDropDownHeight="220"/>
+      </DockPanel>
+    </Border>
+    <Border x:Name="Picker" Style="{StaticResource Card}" Visibility="Collapsed" Padding="12,9">
+      <StackPanel>
+        <TextBlock Text="Select a window, then submit your command again." FontSize="13" Margin="2,0,0,7"/>
+        <DockPanel>
+          <Button DockPanel.Dock="Right" x:Name="CancelPick" Content="Cancel" Margin="6,0,0,0"/>
+          <Button DockPanel.Dock="Right" x:Name="Refresh" Content="Refresh" Margin="6,0,0,0"/>
+          <ComboBox x:Name="Targets" VerticalContentAlignment="Center" Padding="8,4" MaxDropDownHeight="220" AutomationProperties.Name="Target window"/>
+        </DockPanel>
+      </StackPanel>
+    </Border>
+    <!-- Engine flags only. No settings drawer or interactive controls. -->
+    <Border x:Name="SettingsPanel" Visibility="Collapsed" IsHitTestVisible="False" IsEnabled="False">
+      <StackPanel>
+        <ToggleButton x:Name="Options" IsChecked="False"/>
+        <CheckBox x:Name="Physical" IsChecked="False"/>
+        <ComboBox x:Name="ScrollRoute" SelectedIndex="0"><ComboBoxItem/></ComboBox>
+        <CheckBox x:Name="Hot" IsChecked="False"/>
+        <CheckBox x:Name="VoicePreview" Visibility="Collapsed" IsEnabled="False" IsChecked="True"/>
+        <CheckBox x:Name="CorrectionOnce" Visibility="Collapsed" IsEnabled="False" IsChecked="False"/>
+        <CheckBox x:Name="AutoWriteOnce" Visibility="Collapsed" IsEnabled="False" IsChecked="False"/>
+        <CheckBox x:Name="Quick" Visibility="Collapsed" IsEnabled="False" IsChecked="False"/>
+        <Button x:Name="PadRun" Visibility="Collapsed" IsEnabled="False"/>
+        <Button x:Name="SpokenRun" Visibility="Collapsed" IsEnabled="False"/>
+        <Button x:Name="Chain" Visibility="Collapsed" IsEnabled="False"/>
+      </StackPanel>
+    </Border>
+    <Border x:Name="Picture" Style="{StaticResource Card}" Visibility="Collapsed" Padding="12,9">
+      <StackPanel>
+        <DockPanel Margin="2,0,0,5">
+          <Button DockPanel.Dock="Right" x:Name="Fold" Content="Hide" Padding="9,4" FontSize="12" Background="#F1F4F9"/>
+          <CheckBox DockPanel.Dock="Right" x:Name="Numbers" Content="Show numbers" VerticalAlignment="Center" Margin="0,0,10,0" Visibility="Collapsed"/>
+          <TextBlock x:Name="ShotTitle" FontSize="12" Foreground="#657385" VerticalAlignment="Center"/>
+        </DockPanel>
+        <Grid x:Name="FrameBox" Height="294" ClipToBounds="True">
+            <Viewbox Stretch="Uniform">
+              <Canvas x:Name="Surface" Width="1440" Height="900" ClipToBounds="True" Cursor="Cross" ToolTip="Select a different point in the preview. Confirm before clicking.">
+                <Image x:Name="Screen" Width="1440" Height="900" Stretch="Fill"/>
+                <Canvas x:Name="Labels" Width="1440" Height="900"/>
+                <Grid x:Name="Pin" Width="66" Height="66" Visibility="Collapsed">
+                  <Ellipse Stroke="#782755DC" StrokeThickness="8" Fill="#60DBFF4E"/>
+                  <Ellipse Width="46" Height="46" Fill="#DAFF51" Stroke="#214CE3" StrokeThickness="5"/>
+                  <TextBlock x:Name="Symbol" Text="●" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="27" FontWeight="Bold"/>
+                </Grid>
+              </Canvas>
+            </Viewbox>
+        </Grid>
+        <DockPanel Margin="2,8,2,1">
+          <TextBlock x:Name="Timing" DockPanel.Dock="Right" FontSize="12" Foreground="#546785" VerticalAlignment="Center" Margin="12,0,0,0"/>
+          <TextBlock x:Name="Headline" Foreground="#234AD2" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <TextBlock x:Name="Result" Foreground="#536480" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+        </DockPanel>
+      </StackPanel>
+    </Border>
+    <Border x:Name="Notice" Style="{StaticResource Card}" Visibility="Collapsed" Padding="12,6">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" x:Name="Dismiss" ToolTip="Dismiss" Content="×" FontSize="16" Background="Transparent" Padding="5,0"/>
+        <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="#465368" FontSize="13" VerticalAlignment="Center"/>
+      </DockPanel>
+    </Border>
+    <Border x:Name="Bar" Style="{StaticResource Card}" Height="58" CornerRadius="29" Padding="9,0" Margin="0">
+      <DockPanel VerticalAlignment="Center">
+        <Image x:Name="Logo" Width="29" Height="29" Margin="5,0,4,0" RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False"/>
+        <TextBlock x:Name="Scope" Visibility="Collapsed" MaxWidth="105" Foreground="#384354" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" Margin="4,0,5,0" FontSize="12" ToolTip="Ctrl+L  Switch window"/>
+        <Button x:Name="Stop" DockPanel.Dock="Right" Style="{StaticResource Round}" Background="#CE3042" Foreground="White" ToolTip="Stop and take over  Esc" AutomationProperties.Name="Stop and take over" Visibility="Collapsed">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Rectangle Width="12" Height="12" RadiusX="2" RadiusY="2" Fill="White"/>
+            <TextBlock Text="Esc" Margin="6,0,0,0" FontFamily="Segoe UI" FontSize="13" Foreground="White"/>
+          </StackPanel>
+        </Button>
+        <Button x:Name="Act" DockPanel.Dock="Right" Style="{StaticResource Round}" Background="#161C29" Foreground="White" ToolTip="Submit command · Clicks require confirmation" AutomationProperties.Name="Run command">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Path x:Name="Arrow" Data="M 8,17 L 8,1 M 1,8 L 8,1 L 15,8" Stroke="White" StrokeThickness="2.1" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            <TextBlock x:Name="ActionLabel" Foreground="White" FontSize="13" TextWrapping="NoWrap" Margin="2,0" Visibility="Collapsed"/>
+          </StackPanel>
+        </Button>
+        <Button x:Name="Speak" Style="{StaticResource Round}" DockPanel.Dock="Right" Margin="0,0,6,0" ToolTip="Mandarin · Click once to dictate">
+          <StackPanel Orientation="Horizontal">
+            <Path Data="M 9,1 C 6.8,1 5.5,2.6 5.5,5 L 5.5,10 C 5.5,15 12.5,15 12.5,10 L 12.5,5 C 12.5,2.6 11.2,1 9,1 Z M 2,9.8 C 2,19 16,19 16,9.8 M 9,17 L 9,20" Stroke="#1C2636" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center"/>
+            <TextBlock x:Name="Direct" Text="Direct" Margin="5,0,0,0" FontSize="12" VerticalAlignment="Center" Visibility="Collapsed"/>
+          </StackPanel>
+        </Button>
+        <Button x:Name="FinishDraft" DockPanel.Dock="Right" Content="Finish ↵" ToolTip="Ends dictation only. Review the draft before submitting." Focusable="False" IsDefault="False" Padding="9,5" Margin="0,0,6,0" Visibility="Collapsed"/>
+        <TextBlock x:Name="Mode" DockPanel.Dock="Right" Margin="4,0,5,0" Visibility="Collapsed" VerticalAlignment="Center" FontSize="11" Foreground="#8F5406"/>
+        <Border Width="14" Height="35" Cursor="SizeAll" Background="Transparent" ToolTip="Drag command bar"><Border Width="1" Height="22" Background="#E3E6EB"/></Border>
+        <Grid>
+          <TextBlock x:Name="Hint" IsHitTestVisible="False" Text="Enter a command  ·  Ctrl+L to select a window" Foreground="#818997" FontSize="16" Margin="3,0,0,0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="LiveState" Foreground="#254EDB" FontWeight="SemiBold" FontSize="14" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Visibility="Collapsed" VerticalAlignment="Center" Margin="3,0,0,0"/>
+          <TextBox x:Name="Goal" Background="Transparent" BorderThickness="0" Padding="0" FontSize="16" MaxLength="140" Height="36" VerticalContentAlignment="Center" AutomationProperties.Name="Command" ToolTip="Enter to submit · Ctrl+L to select window · Esc to stop and minimize"/>
+        </Grid>
+      </DockPanel>
+    </Border>
+   </StackPanel>
+  </Border>
+</Window>

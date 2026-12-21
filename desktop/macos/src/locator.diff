@@ -1,0 +1,55 @@
+--- sky.cpp
++++ sky.cpp
+@@ -6,6 +6,8 @@
+ #include <cmath>
+ #include <cstring>
+ #include <memory>
++#include <iterator>
++#include <utility>
+ #include <numeric>
+ #include <vector>
+ #if defined(_WIN32)
+@@ -159,7 +161,9 @@
+   int h, w;
+   Vec a;
+ };
+-template <bool Valid = false> Map conv(const Map &x, const Layer &l) {
++template <bool Valid = false, int I = -1>
++Map conv(const Map &x, const Layer &input) {
++  const Layer &l = I < 0 ? input : p::loc[I];
+   const int k = l.k, pad = Valid ? 0 : k / 2, s = l.stride, c = l.in, out = l.out;
+   const int h = Valid ? (x.h - k) / s + 1 : (x.h + s - 1) / s;
+   const int w = Valid ? (x.w - k) / s + 1 : (x.w + s - 1) / s;
+@@ -168,7 +172,7 @@
+   const int rows = Valid ? (h * w + 5) / 6 * 6 : h * w;
+   Map y{h, w, Vec(rows * out)};
+   // Bounded im2col scratch. Keep the batch in L2.
+-  constexpr int batch = 96;
++  constexpr int batch = Valid ? 384 : 96;
+   Vec scratch(batch * dim);
+   for (int base = 0; base < h * w; base += batch) {
+     int n = std::min(batch, h * w - base);
+@@ -300,6 +304,13 @@
+           y * (a[bottom * w + left] * (1 - x) + a[bottom * w + right] * x);
+     }
+   return out;
++}
++// Keep the original layer descriptors and expose constant kernel shapes
++// to the optimizer. Each map is materialized in the same order as before.
++template<size_t... I>
++Map locator(Map x, std::index_sequence<I...>) {
++  ((x = conv<true, int(I)>(x, p::loc[I])), ...);
++  return x;
+ }
+ struct Tile {
+   Bytes pixels;
+@@ -331,8 +342,7 @@
+     // Only the central 15x20 cells are consumed. For the frozen locator,
+     // valid convolutions start at full-map offsets 1,1,2,3,4,5 respectively.
+     // The final receptive field is 41x41, fitting the 20-pixel tile halo.
+-    for (const auto &layer : p::loc)
+-      patch = conv<true>(patch, layer);
++    patch = locator(std::move(patch), std::make_index_sequence<std::size(p::loc)>{});
+     data = linear(patch.a, p::locOut);
+ #else
+     auto f = features(std::move(patch), p::loc);
