@@ -1,5 +1,7 @@
 # SkyWiggle 桌面控制版
 
+同一画面换目标，桌面视觉推理中位数低至 **77 微秒**（Apple M5），Windows 上为 **54 微秒**（酷睿 i5-14600KF）。计时从内存中的像素到动作提议。
+
 一个输入栏就能开始。支持直接输入中文或英文指令，界面固定为英文。视觉策略采用 Looped Transformer，在本地 CPU 上运行，无需独立显卡或模型服务。Windows 窗口采集仍使用 Direct3D 11。项目独立开发，交互参考 [OpenAI Skydive](https://openai.com/index/meet-skydive/)。
 
 ![Windows 版初始输入栏](command-bar.png)
@@ -19,8 +21,8 @@ Windows 解压整个便携包并打开 `SkyWiggle.exe`，输入 `practice` 打�
 
 [性能实测](results.md) · [返回首页](../../README.md)
 
-## [v0.3.1 更新](https://github.com/twu3202/SkyWiggle/releases/tag/v0.3.1)
+## [v0.3.2 更新](https://github.com/twu3202/SkyWiggle/releases/tag/v0.3.2)
 
-- 两端的数字按键定位更稳。每端 1,920 个合成样例中，1,712 次定位正确，208 次转手选，未出现错误落点。
-- Windows 可以在一条指令里给两个窗口分别输入不同内容，混用引号也能正确区分。
-- Mac 能合并分段听写的数字指令，点击后会先检查插入点再恢复输入栏。
+- 两端同时执行控制器推理和画面核验。只有画面逐字节一致才采用投机结果，画面变化就重新推理。
+- 两路画面分析并行执行，Windows 在连续请求间复用工作线程。
+- 相同工具链下，每个平台与上一版对照 10,800 次，动作输出逐字节一致。

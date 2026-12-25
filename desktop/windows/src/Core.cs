@@ -323,7 +323,10 @@ internal sealed class Model : IDisposable {
     [DllImport("SkyVision.dll",CallingConvention=CallingConvention.Cdecl)]static extern int sw_regions(byte[] p,UIntPtr size,[Out] Region[] result,int cap);
     IntPtr ptr=sw_create();
     public Model(){ Halt.Unless(ptr!=IntPtr.Zero,"视觉模型不可用。"); }
-    public void Dispose(){if(ptr!=IntPtr.Zero){sw_destroy(ptr);ptr=IntPtr.Zero;}}
+    public void Dispose(){
+        // Finish an in-flight prediction before joining its native workers.
+        lock(this){if(ptr!=IntPtr.Zero){sw_destroy(ptr);ptr=IntPtr.Zero;}}
+    }
     [DllImport("SkyVision.dll",CallingConvention=CallingConvention.Cdecl)]
     static extern int sw_digit_supported(IntPtr model,int query);
     public static Region[] Regions(Shot image){

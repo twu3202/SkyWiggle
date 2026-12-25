@@ -1,5 +1,11 @@
 # SkyWiggle Desktop
 
+## v0.3.2
+
+- **Parallel inference.** The controller starts predicting while the engine checks every byte of the frame. A changed pixel discards the speculative result before any action is proposed.
+- **Faster visual search.** Both desktop engines run the two page readers together and find peaks with a pair of one-dimensional passes. Windows reuses four workers that sleep between bursts.
+- **Same decisions.** Each desktop engine matched all 10,800 action outputs from v0.3.1 built with the same toolchain. Both also passed the 1,920-case synthetic digit suite.
+
 ## v0.3.1
 
 - Keep each window’s text local to its clause and require an explicit reference for reuse.

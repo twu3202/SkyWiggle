@@ -1,5 +1,6 @@
 // Inference-only SkyWiggle. No display, files, permissions or network APIs.
 #include "sky.h"
+#include "VisualKernels.h"
 #include "weights.h"
 #include <algorithm>
 #include <array>
@@ -12,7 +13,6 @@
 #include <vector>
 #if defined(_WIN32)
 #include <atomic>
-#include <future>
 #endif
 #ifdef __APPLE__
 #include <Accelerate/Accelerate.h>
@@ -25,56 +25,6 @@
 
 namespace {
 namespace p = params;
-
-// Each iteration owns its output region. Join before reading scores. On Mac
-// limit fan-out so that the speech decoder has CPU time during speculation.
-template<class F> void parallel(int count, F work) {
-#ifdef __APPLE__
-  struct Batch {
-    F &work;
-    int n;
-    std::atomic<int> next{0};
-    std::exception_ptr failures[4]{};
-  } batch{work, count};
-  dispatch_apply_f(4, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
-                   &batch, [](void *ctx, size_t worker) {
-    auto &b = *static_cast<Batch *>(ctx);
-    try {
-      for (;;) {
-        int first = b.next.fetch_add(2, std::memory_order_relaxed);
-        if (first >= b.n) break;
-        for (int i = first; i < std::min(first + 2, b.n); i++) b.work(i);
-      }
-    } catch (...) { b.failures[worker] = std::current_exception(); }
-  });
-  for (auto &error : batch.failures)
-    if (error) std::rethrow_exception(error);
-#elif defined(_WIN32)
-  // Keep the caller busy and use four workers from the MSVC task pool.
-  std::atomic<int> next{0};
-  auto run = [&] {
-    for (;;) {
-      int start = next.fetch_add(2, std::memory_order_relaxed);
-      if (start >= count) return;
-      for (int i = start; i < std::min(start + 2, count); ++i) work(i);
-    }
-  };
-  auto a = std::async(std::launch::async, run);
-  auto b = std::async(std::launch::async, run);
-  auto c = std::async(std::launch::async, run);
-  auto d = std::async(std::launch::async, run);
-  run();
-  a.get();
-  b.get();
-  c.get();
-  d.get();
-#else
-#ifdef _OPENMP
-#pragma omp parallel for schedule(dynamic, 4) num_threads(3)
-#endif
-  for (int i = 0; i < count; i++) work(i);
-#endif
-}
 
 using Vec = std::vector<float>;
 using Bytes = std::vector<uint8_t>;
@@ -209,9 +159,9 @@ void locatorGemm16(const float *x, const float *w, float *y, int rows, int k, in
   }
 }
 #endif
-template <int LocatorLayer = -1> Map conv(const Map &x, const Layer &input, Vec *shared = nullptr) {
-  constexpr bool Valid = LocatorLayer >= 0;
-  const Layer &l = Valid ? p::loc[LocatorLayer] : input;
+template <int LocatorLayer = -1, const Layer *Bank = p::loc, bool Valid = (LocatorLayer >= 0)>
+Map conv(const Map &x, const Layer &input, Vec *shared = nullptr) {
+  const Layer &l = LocatorLayer >= 0 ? Bank[LocatorLayer] : input;
   const int k = l.k, pad = Valid ? 0 : k / 2, s = l.stride, c = l.in, out = l.out;
   const int h = Valid ? (x.h - k) / s + 1 : (x.h + s - 1) / s;
   const int w = Valid ? (x.w - k) / s + 1 : (x.w + s - 1) / s;
@@ -269,10 +219,14 @@ template <int LocatorLayer = -1> Map conv(const Map &x, const Layer &input, Vec 
   silu(y.a);
   return y;
 }
-template <size_t L> Map features(Map x, const Layer (&layers)[L]) {
-  for (auto &l : layers)
-    x = conv(x, l);
+template<auto &Layers, size_t... I>
+Map cascade(Map x, std::index_sequence<I...>) {
+  Vec scratch;
+  ((x = conv<int(I), Layers, false>(x, Layers[I], &scratch)), ...);
   return x;
+}
+template <auto &Layers> Map features(Map x) {
+  return cascade<Layers>(std::move(x), std::make_index_sequence<std::size(Layers)>{});
 }
 void softmax(float *x, int n) {
   float peak = *std::max_element(x, x + n), z = 0;
@@ -287,7 +241,7 @@ int argmax(const Vec &x, int n) {
   return int(std::max_element(x.begin(), x.begin() + n) - x.begin());
 }
 Vec read(const Map &image, bool guard) {
-  auto f = guard ? features(image, p::check) : features(image, p::page);
+  auto f = guard ? features<p::check>(image) : features<p::page>(image);
   Vec prob = linear(f.a, guard ? p::checkAddr : p::pageAddr);
   softmax(prob.data(), int(prob.size()));
   Vec pooled(48);
@@ -411,7 +365,7 @@ struct Tile {
     patch = locator(std::move(patch), std::make_index_sequence<std::size(p::loc)>{});
     data = linear(patch.a, p::locOut);
 #else
-    auto f = features(std::move(patch), p::loc);
+    auto f = features<p::loc>(std::move(patch));
     Vec core(15 * 20 * 32);
     for (int i = 0; i < 15; i++)
       std::copy_n(f.a.data() + ((i + 5) * 30 + 5) * 32, 20 * 32,
@@ -431,7 +385,7 @@ Vec glyphScores(const Bytes &gray, int pos) {
   float mean = std::accumulate(m.a.begin(), m.a.end(), 0.f) / 576;
   for (float &v : m.a)
     v = std::abs(v - mean) / 128;
-  auto f = features(std::move(m), p::glyph);
+  auto f = features<p::glyph>(std::move(m));
   Vec pooled(128);
   // AdaptiveAvgPool2d: the central row and column of a 3x3 map overlap.
   for (int i = 0; i < 2; i++)
@@ -449,6 +403,7 @@ Vec glyphScores(const Bytes &gray, int pos) {
   return logits;
 }
 struct Engine {
+  VisualTeam team;
   std::array<Tile, 270> tiles;
   Bytes previous, cache, raw;
   Vec numbers;
@@ -479,7 +434,7 @@ struct Engine {
     previousMatchesCache = false;
     Vec score(N, -20.f);
     std::array<int, 270> updated{};
-    parallel(270, [&](int i) {
+    team.parallel(270, [&](int i) {
       int row = i / 18, col = i % 18;
       updated[i] = tiles[i].update(g, row, col);
       auto &data = tiles[i].data;
@@ -504,34 +459,21 @@ struct Engine {
           small.a[2 * (i * 90 + j)] = d;
           small.a[2 * (i * 90 + j) + 1] = d > 0.55f;
         }
-      auto l = features(std::move(small), p::layout);
+      auto l = features<p::layout>(std::move(small));
       auto prior = resize(linear(l.a, p::layoutOut), l.h, l.w, 56, 90);
       for (float &v : prior)
         v = std::clamp(v, -6.f, 6.f);
       prior = resize(prior, 56, 90, R, S);
       for (int i = 0; i < N; i++)
         score[i] += 2.2f * prior[i];
-      std::vector<int> peaks;
-      for (int i = 0; i < N; i++) {
-        int u = i / S, v = i % S;
-        bool best = true;
-        for (int r = std::max(0, u - 2); r <= std::min(R - 1, u + 2) && best;
-             r++)
-          for (int c = std::max(0, v - 2); c <= std::min(S - 1, v + 2); c++)
-            if (score[r * S + c] > score[i]) {
-              best = false;
-              break;
-            }
-        if (best)
-          peaks.push_back(i);
-      }
+      auto peaks = peakIndices<R, S>(score);
       int n = std::min(48, int(peaks.size()));
       std::partial_sort(
           peaks.begin(), peaks.begin() + n, peaks.end(), [&](int a, int b) {
             return score[a] > score[b] || (score[a] == score[b] && a < b);
           });
       std::vector<Vec> evidence(n);
-      parallel(n, [&](int i) { evidence[i] = glyphScores(g, peaks[i]); });
+      team.parallel(n, [&](int i) { evidence[i] = glyphScores(g, peaks[i]); });
       Vec logits(n);
       for (int digit = 0; digit < 10; digit++) {
         for (int i = 0; i < n; i++)
@@ -553,6 +495,24 @@ struct Engine {
     out.y = position / S * 4;
     out.score = strength;
   }
+  Vec controller(int delta) const {
+    Vec state(72);
+    for (int i = 0; i < 6; i++)
+      std::copy_n(p::prev + history[i] * 8, 8, state.data() + i * 8);
+    state[70] = std::min(1.f, delta * .01f);
+    state[71] = absence;
+    Vec z = linear(linear(state, p::context1, true), p::context2);
+    z.resize(45 * 24);
+    for (int i = 0; i < 44; i++)
+      for (int j = 0; j < 24; j++)
+        z[24 + i * 24 + j] = p::chars[tokens[i] * 24 + j] + p::pos[i * 24 + j];
+    block(z, false);
+    block(z, true);
+    Vec logits =
+        linear(linear(norm(z, p::n3w, p::n3b), p::head1, true), p::head2);
+    softmax(logits.data(), 30);
+    return logits;
+  }
   void step(const uint8_t *pixels, const uint32_t *goal, size_t length,
             SWAction &out) {
     if (goal) {
@@ -564,7 +524,10 @@ struct Engine {
     int delta = 0;
     // Exact bytes, no hash collisions. A new goal resets history and delta.
     // Always run the controller, including on repeated frames.
-    if (raw.empty() || std::memcmp(raw.data(), pixels, W * H * 4) != 0) {
+    Vec logits;
+    // Reuse only on exact equality. No action or history update occurs until
+    // comparison completes. A changed frame always computes fresh logits.
+    if (!matchesWhile<W * H * 4>(team, raw, pixels, [&] { logits = controller(0); })) {
       Bytes g(W * H);
       Map frame{100, 160, Vec(100 * 160 * 3)};
 #if defined(_MSC_VER) && defined(__AVX2__)
@@ -623,10 +586,12 @@ struct Engine {
           for (int c = 0; c < 3; c++)
             frame.a[(i * 160 + j) * 3 + c] = ((sums[c] + 40) / 81) / 255.f;
         }
-      Vec prediction = read(frame, false);
+      Vec heads[2];
+      team.together([&](size_t i) { if (i < 2) heads[i] = read(frame, i != 0); });
+      Vec prediction = std::move(heads[0]);
       float absent = prediction[10] == 1.f
                          ? 1.f
-                         : std::max(prediction[10], read(frame, true)[10]);
+                         : std::max(prediction[10], heads[1][10]);
       raw.assign(pixels, pixels + W * H * 4);
       // locate() receives only previous. Its equality proof expires on every
       // replacement, including changes that did not run the locator.
@@ -634,23 +599,9 @@ struct Engine {
       previous.swap(g);
       numbers.swap(prediction);
       absence = absent;
+      logits = controller(delta);
     }
     out.delta = delta;
-    Vec state(72);
-    for (int i = 0; i < 6; i++)
-      std::copy_n(p::prev + history[i] * 8, 8, state.data() + i * 8);
-    state[70] = std::min(1.f, delta * .01f);
-    state[71] = absence;
-    Vec z = linear(linear(state, p::context1, true), p::context2);
-    z.resize(45 * 24);
-    for (int i = 0; i < 44; i++)
-      for (int j = 0; j < 24; j++)
-        z[24 + i * 24 + j] = p::chars[tokens[i] * 24 + j] + p::pos[i * 24 + j];
-    block(z, false);
-    block(z, true);
-    Vec logits =
-        linear(linear(norm(z, p::n3w, p::n3b), p::head1, true), p::head2);
-    softmax(logits.data(), 30);
     int action = argmax(logits, 30);
     std::move(history + 1, history + 6, history);
     history[5] = action + 1;

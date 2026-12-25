@@ -232,7 +232,7 @@ internal sealed partial class Panel {
         BindLifetime();
         view.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape||(e.Key==Key.ImeProcessed&&e.ImeProcessedKey==Key.Escape)){e.Handled=true;Park();}};
         BindBarKeys();
-        view.Closing+=(s,e)=>{closed=true;toast.Stop();Stop("Closing.");UnregisterMic();};
+        view.Closing+=(s,e)=>{closed=true;toast.Stop();Stop("Closing.");UnregisterMic();model.Dispose();};
     }
     public Window Window {get{return view;}}
     void UnregisterMic(){if(micInstalled)Win.UnregisterHotKey(handle,MIC);micInstalled=false;}

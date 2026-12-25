@@ -29,6 +29,15 @@ The first command restores compiler and reference packages. For offline compilat
 
 [build.py](build.py) compiles the command bar, practice window, visual engine and capture library. The visual engine uses [the shared tensor packer](../../native/pack.py) with the repository's `loopnet` and `training` directories. The build never starts the app. Output goes to `build\bin`.
 
+## Check visual inference offline
+
+From the same x64 developer prompt, compile and run the synthetic tests. They exercise worker startup and shutdown, exception handling, full-frame comparison and peak selection without capturing the desktop.
+
+```bat
+cl /nologo /std:c++17 /O2 /EHsc /utf-8 /fp:fast /arch:AVX2 /Inative tests\VisualKernelsTests.cpp /Fo:build\VisualKernelsTests.obj /Fe:build\VisualKernelsTests.exe
+build\VisualKernelsTests.exe
+```
+
 ## Assemble a local build
 
 Start with a separate, freshly extracted copy of the matching verified portable archive. Copy only the following files from `build\bin` into the folder containing `SkyWiggle.exe`, replacing their counterparts.

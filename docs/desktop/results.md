@@ -1,25 +1,35 @@
 # SkyWiggle Desktop measurements
 
-## CPU latency in v0.3.1
+## CPU latency in v0.3.2
 
 The Windows and macOS apps share 250,229 packed FP32 values. The standalone checkpoint contains the unfused tensors. Its packer reproduced the desktop weights byte for byte. The packed array SHA-256 is `86030cfb29b9144d5cee55aa37f0639ae71f7c313bb336da4aa129fc2396ba37`.
 
-The [data file](performance.json) gives P50 and P95 in milliseconds for the released engines. It also breaks out frame-change timing by image. Each platform contributes 1,080 changed-frame calls and 9,720 same-frame calls.
+The [data file](performance.json) gives latency, mean time and counts below 1 ms for each workload. Each run covers 1,080 changed frames and 9,720 same-frame queries.
 
 | Platform | Workload | Calls | P50 | P95 |
 |---|---|---:|---:|---:|
-| macOS · Apple M5 | Frame changes | 1,080 | **8.52 ms** | 31.02 ms |
-| macOS · Apple M5 | New target on same frame | 9,720 | **0.23 ms** | 0.52 ms |
-| Windows · Core i5-14600KF | Frame changes | 1,080 | **9.99 ms** | 28.43 ms |
-| Windows · Core i5-14600KF | New target on same frame | 9,720 | **0.26 ms** | 0.57 ms |
+| macOS · Apple M5 | Frame changes | 1,080 | **4.95 ms** | 22.43 ms |
+| macOS · Apple M5 | New target on same frame | 9,720 | **0.077 ms** | 0.163 ms |
+| Windows · Core i5-14600KF | Frame changes | 1,080 | **6.68 ms** | 21.48 ms |
+| Windows · Core i5-14600KF | New target on same frame | 9,720 | **0.054 ms** | 0.291 ms |
 
-The native driver holds nine 1440 × 900 BGRA frames in memory. Each round shuffles the first eight and ends with the same ninth frame. Each new frame gets a query for digit 6 followed by queries for digits 1 through 9. We discarded six warm-up rounds and timed 120 rounds. P95 uses inclusive linear interpolation. The CPU scheduler and clock frequencies were unconstrained.
+The headline uses the Mac release engine on the original v0.3.0 frame schedule, with a same-frame median of 77.459 µs. Rebuilding the package produced a byte-identical engine object. Repeating the same test gave medians of 82.167 µs and 5.27 ms. On Windows, 9,720 of 9,720 same-frame calls took less than one millisecond. The first Mac run recorded 9,718 of 9,720 below one millisecond.
 
-Timing covers the native policy call, including misses. Frames can share unchanged tiles. File loading, screen capture, speech, OCR, queueing, confirmation, input delivery and the visible response all fall outside this interval. Windows uses AVX2/FMA with a 96-row batch for the locator. The Apple silicon build specializes six convolution layers with a 384-row batch.
+We also ran the identical pair of Windows DLLs on a second PC with the same i5-14600KF CPU. That system recorded medians of 0.2035 ms on the same frame and 13.89 ms on a changing frame (P95 of 0.538 ms and 51.59 ms). Each machine uses its own scheduler, memory configuration and background workload. We did not establish the cause of the difference.
+
+The native driver holds nine 1440 × 900 BGRA frames in memory. Each round shuffles the first eight and ends with the same ninth frame. Each new frame gets a query for digit 6 followed by queries for digits 1 through 9. We discarded six warm-up rounds and timed 120 rounds. P95 uses inclusive linear interpolation. The CPU scheduler and clock frequencies were unconstrained. The Windows driver alternated a v0.3.1 source rebuild and the v0.3.2 release DLL in one process. Both used MSVC 14.44. The Mac driver rotated three engines, including the v0.3.1 reference, through all six possible orders. Each engine held its own cache. The controller ran twice through its shared block on every call.
+
+Timing covers the native policy call, including misses. Frames can share unchanged tiles. File loading, screen capture, speech, OCR, queueing, confirmation, input delivery and the visible response all fall outside this interval. Windows uses AVX2/FMA with a 96-row batch for the locator. The Apple silicon build specializes its locator convolutions with a 384-row batch.
 
 ## Desktop checks
 
-We tested Windows in a noninteractive session and macOS with synthetic images, speech packets and simulated input. The Windows driver linked the packaged SkyVision.dll. The Mac driver linked the same native object as the signed app. The timed call was `sw_step`. We scored the desktop digit checks separately.
+We tested Windows in a noninteractive session and macOS with synthetic images, speech packets and simulated input. The Windows driver loaded the packaged SkyVision.dll. The Mac driver linked the same native object as the signed app. The timed call was `sw_step`. We scored the desktop digit checks separately.
+
+### Output parity
+
+For each platform we compared the complete action structure against v0.3.1 on every one of the 10,800 timed calls. Every byte matched. Separate tests covered changed pixels at partition boundaries, continuation steps, new instructions, menu targets and ambiguous keys. They compared 3,009 steps on Mac and 3,063 on Windows, including the digit suite below. Both the action and the digit checks matched on every step.
+
+We also compared against the original Windows v0.3.1 DLL built with MSVC 14.51. Floating-point fields differed on 1,139 of 3,063 steps. The selected actions and digit checks agreed on all 3,063.
 
 ### Digit previews
 
@@ -54,7 +64,7 @@ python3 scripts/check_digits.py desktop/macos/build/check.dylib --font /System/L
 
 ## Test setup
 
-The Windows ZIP was extracted into a clean directory. All 27 entries in its internal checksum file matched. macOS passed seven offline test suites, archive extraction, resource checks and ad hoc signature verification. No live microphone or desktop was used. [Archived measurements and speech replays](https://github.com/twu3202/SkyWiggle/blob/v0.3.0/docs/desktop/results.md) document the previous release.
+The Windows ZIP was extracted into a clean directory. All 27 entries in its internal checksum file matched. macOS passed the parallel kernel tests, seven Swift suites, archive extraction, resource checks and ad hoc signature verification. No live microphone or desktop was used.
 
 ## Lineage
 
