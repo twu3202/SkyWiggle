@@ -9,18 +9,51 @@
  #include <numeric>
  #include <vector>
  #if defined(_WIN32)
-@@ -159,7 +161,9 @@
+@@ -28,25 +30,14 @@
+ // limit fan-out so that the speech decoder has CPU time during speculation.
+ template<class F> void parallel(int count, F work) {
+ #ifdef __APPLE__
+-  struct Batch {
+-    F &work;
+-    int n;
+-    std::atomic<int> next{0};
+-    std::exception_ptr failures[4]{};
+-  } batch{work, count};
+-  dispatch_apply_f(4, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
+-                   &batch, [](void *ctx, size_t worker) {
+-    auto &b = *static_cast<Batch *>(ctx);
+-    try {
+-      for (;;) {
+-        int first = b.next.fetch_add(2, std::memory_order_relaxed);
+-        if (first >= b.n) break;
+-        for (int i = first; i < std::min(first + 2, b.n); i++) b.work(i);
+-      }
+-    } catch (...) { b.failures[worker] = std::current_exception(); }
++  std::atomic<int> next{0};
++  together<4>([&](size_t) {
++    for (;;) {
++      int first = next.fetch_add(2, std::memory_order_relaxed);
++      if (first >= count) return;
++      for (int i = first; i < std::min(first + 2, count); ++i) work(i);
++    }
+   });
+-  for (auto &error : batch.failures)
+-    if (error) std::rethrow_exception(error);
+ #elif defined(_WIN32)
+   // Keep the caller busy and use four workers from the MSVC task pool.
+   std::atomic<int> next{0};
+@@ -159,7 +150,9 @@
    int h, w;
    Vec a;
  };
 -template <bool Valid = false> Map conv(const Map &x, const Layer &l) {
-+template <bool Valid = false, int I = -1>
++template <bool Valid = false, int I = -1, const Layer *Bank = p::loc>
 +Map conv(const Map &x, const Layer &input) {
-+  const Layer &l = I < 0 ? input : p::loc[I];
++  const Layer &l = I < 0 ? input : Bank[I];
    const int k = l.k, pad = Valid ? 0 : k / 2, s = l.stride, c = l.in, out = l.out;
    const int h = Valid ? (x.h - k) / s + 1 : (x.h + s - 1) / s;
    const int w = Valid ? (x.w - k) / s + 1 : (x.w + s - 1) / s;
-@@ -168,7 +172,7 @@
+@@ -168,7 +161,7 @@
    const int rows = Valid ? (h * w + 5) / 6 * 6 : h * w;
    Map y{h, w, Vec(rows * out)};
    // Bounded im2col scratch. Keep the batch in L2.
@@ -29,7 +62,33 @@
    Vec scratch(batch * dim);
    for (int base = 0; base < h * w; base += batch) {
      int n = std::min(batch, h * w - base);
-@@ -300,6 +304,13 @@
+@@ -207,10 +200,13 @@
+   silu(y.a);
+   return y;
+ }
+-template <size_t L> Map features(Map x, const Layer (&layers)[L]) {
+-  for (auto &l : layers)
+-    x = conv(x, l);
++template<auto &Layers, size_t... I>
++Map cascade(Map x, std::index_sequence<I...>) {
++  ((x = conv<false, int(I), Layers>(x, Layers[I])), ...);
+   return x;
++}
++template <auto &Layers> Map features(Map x) {
++  return cascade<Layers>(std::move(x), std::make_index_sequence<std::size(Layers)>{});
+ }
+ void softmax(float *x, int n) {
+   float peak = *std::max_element(x, x + n), z = 0;
+@@ -225,7 +221,7 @@
+   return int(std::max_element(x.begin(), x.begin() + n) - x.begin());
+ }
+ Vec read(const Map &image, bool guard) {
+-  auto f = guard ? features(image, p::check) : features(image, p::page);
++  auto f = guard ? features<p::check>(image) : features<p::page>(image);
+   Vec prob = linear(f.a, guard ? p::checkAddr : p::pageAddr);
+   softmax(prob.data(), int(prob.size()));
+   Vec pooled(48);
+@@ -300,6 +296,13 @@
            y * (a[bottom * w + left] * (1 - x) + a[bottom * w + right] * x);
      }
    return out;
@@ -43,7 +102,7 @@
  }
  struct Tile {
    Bytes pixels;
-@@ -337,8 +348,7 @@
+@@ -337,8 +340,7 @@
      // Only the central 15x20 cells are consumed. For the frozen locator,
      // valid convolutions start at full-map offsets 1,1,2,3,4,5 respectively.
      // The final receptive field is 41x41, fitting the 20-pixel tile halo.
@@ -53,3 +112,125 @@
      data = linear(patch.a, p::locOut);
  #else
      auto f = features(std::move(patch), p::loc);
+@@ -361,7 +363,7 @@
+   float mean = std::accumulate(m.a.begin(), m.a.end(), 0.f) / 576;
+   for (float &v : m.a)
+     v = std::abs(v - mean) / 128;
+-  auto f = features(std::move(m), p::glyph);
++  auto f = features<p::glyph>(std::move(m));
+   Vec pooled(128);
+   // AdaptiveAvgPool2d: the central row and column of a 3x3 map overlap.
+   for (int i = 0; i < 2; i++)
+@@ -381,6 +383,9 @@
+ struct Engine {
+   std::array<Tile, 270> tiles;
+   Bytes previous, cache, raw;
++  // Set only after the locator has accepted this exact green plane.
++  // Invalidate whenever the owned frame changes, even on a scroll-only step.
++  bool locatorCurrent = false;
+   Vec numbers;
+   float absence = 0;
+ #ifdef SKYWIGGLE_ADAPTIVE
+@@ -400,7 +405,9 @@
+   void locate(const Bytes &g, int q, SWAction &out) {
+     // Layout and glyph candidates are shared across all digit queries.
+     // Only the green plane enters this locator. The page reader below uses RGB.
+-    if (cacheID >= 0 && (cacheID == q || (cacheID < 10 && q < 10)) && cache == g) {
++    if (cacheID >= 0 && (cacheID == q || (cacheID < 10 && q < 10)) &&
++        (locatorCurrent || cache == g)) {
++      locatorCurrent = true;
+       if (q < 10) {
+         position = digitPosition[q];
+         strength = digitStrength[q];
+@@ -438,27 +445,14 @@
+           small.a[2 * (i * 90 + j)] = d;
+           small.a[2 * (i * 90 + j) + 1] = d > 0.55f;
+         }
+-      auto l = features(std::move(small), p::layout);
++      auto l = features<p::layout>(std::move(small));
+       auto prior = resize(linear(l.a, p::layoutOut), l.h, l.w, 56, 90);
+       for (float &v : prior)
+         v = std::clamp(v, -6.f, 6.f);
+       prior = resize(prior, 56, 90, R, S);
+       for (int i = 0; i < N; i++)
+         score[i] += 2.2f * prior[i];
+-      std::vector<int> peaks;
+-      for (int i = 0; i < N; i++) {
+-        int u = i / S, v = i % S;
+-        bool best = true;
+-        for (int r = std::max(0, u - 2); r <= std::min(R - 1, u + 2) && best;
+-             r++)
+-          for (int c = std::max(0, v - 2); c <= std::min(S - 1, v + 2); c++)
+-            if (score[r * S + c] > score[i]) {
+-              best = false;
+-              break;
+-            }
+-        if (best)
+-          peaks.push_back(i);
+-      }
++      auto peaks = peakIndices<R, S>(score);
+       int n = std::min(48, int(peaks.size()));
+       std::partial_sort(
+           peaks.begin(), peaks.begin() + n, peaks.end(), [&](int a, int b) {
+@@ -481,6 +475,7 @@
+       strength = score[position];
+     }
+     cache = g;
++    locatorCurrent = true;
+     cacheID = q;
+     out.x = position % S * 4;
+     out.y = position / S * 4;
+@@ -515,14 +510,19 @@
+     int delta = 0;
+     // Exact bytes, no hash collisions. A new goal resets history and delta.
+     // Always run the controller, including on repeated frames.
+-    if (raw.empty() || std::memcmp(raw.data(), pixels, W * H * 4) != 0) {
++    Vec logits;
++    // New goals have reset history. A continuation on an unchanged frame
++    // has zero delta. Discard speculative logits on any byte mismatch.
++    if (!matchesWhile<W * H * 4>(raw, pixels, [&] { logits = controller(0, absence); })) {
+       Bytes g(W * H);
+       Map frame{100, 160, Vec(100 * 160 * 3)};
+-      for (int i = 0; i < H * W; i++) {
++      // Extract one channel in a branch-free pass. Continuations also
++      // measure the pixel delta before replacing the previous frame.
++      for (int i = 0; i < H * W; ++i)
+         g[i] = pixels[4 * i + 1];
+-        if (!goal && !previous.empty())
++      if (!goal && !previous.empty())
++        for (int i = 0; i < H * W; ++i)
+           delta += std::abs(g[i] - previous[i]) >= 36;
+-      }
+       for (int i = 0; i < 100; i++)
+         for (int j = 0; j < 160; j++) {
+           int sums[3] = {};
+@@ -535,14 +535,19 @@
+           for (int c = 0; c < 3; c++)
+             frame.a[(i * 160 + j) * 3 + c] = ((sums[c] + 40) / 81) / 255.f;
+         }
+-      Vec prediction = read(frame, false);
++      // The page reader and the guard use the same immutable downsample.
++      Vec heads[2];
++      together<2>([&](size_t i) { heads[i] = read(frame, i != 0); });
++      Vec prediction = std::move(heads[0]);
+       float absent = prediction[10] == 1.f
+                          ? 1.f
+-                         : std::max(prediction[10], read(frame, true)[10]);
++                         : std::max(prediction[10], heads[1][10]);
+       raw.assign(pixels, pixels + W * H * 4);
++      locatorCurrent = false;
+       previous.swap(g);
+       numbers.swap(prediction);
+       absence = absent;
++      logits = controller(delta, absence);
+ #ifdef SKYWIGGLE_ADAPTIVE
+       reduced = std::move(frame);
+       neutralNumbers.clear();
+@@ -550,7 +555,6 @@
+ #endif
+     }
+     out.delta = delta;
+-    Vec logits = controller(delta, absence);
+     int action = argmax(logits, 30);
+     const Vec *prediction = &numbers;
+ #ifdef SKYWIGGLE_ADAPTIVE
