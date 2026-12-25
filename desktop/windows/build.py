@@ -19,7 +19,7 @@ SOURCES = """
     SpeechContinuation ActionDecision PadLease Transaction AcousticEndpoint SemanticEndpoint
     TurnProsody Recheck Capture LiveVideo Clauses DesktopActions
     PlannerUI LocalDictation AuthorizedUI ExternalWrite PadUI BlankPad
-    DraftUI App LaunchIntent AppCatalog CommandBar Lifetime
+    DraftUI InferenceScheduling App LaunchIntent AppCatalog CommandBar Lifetime
     FolderIntent FolderNavigation DraftGuard EngineMessages EnglishCommand VerifyUI PlannerChecks
     AssemblyInfo
 """.split()

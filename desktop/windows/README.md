@@ -38,6 +38,15 @@ cl /nologo /std:c++17 /O2 /EHsc /utf-8 /fp:fast /arch:AVX2 /Inative tests\Visual
 build\VisualKernelsTests.exe
 ```
 
+To check scheduling with the .NET Framework compiler in a fresh console process, use the following commands on Windows 11.
+
+```bat
+%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /out:build\SchedulingTests.exe src\InferenceScheduling.cs tests\InferenceSchedulingTests.cs
+build\SchedulingTests.exe
+```
+
+At startup the command bar requests high QoS for its own process when Windows has no explicit execution-speed policy for it. An explicit EcoQoS choice takes precedence. Windows still selects the cores. No system power setting changes. Higher performance can draw more power while the app is running.
+
 ## Assemble a local build
 
 Start with a separate, freshly extracted copy of the matching verified portable archive. Copy only the following files from `build\bin` into the folder containing `SkyWiggle.exe`, replacing their counterparts.

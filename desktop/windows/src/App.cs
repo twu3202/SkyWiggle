@@ -520,7 +520,12 @@ internal static class App {
                 if(panel!=null)panel.Recall();
             })){
             if(instance!=null&&!instance.First)return 0;
-            if(uiTest){Panel.VerifyUI();return 0;}
+            bool highQoS=InferenceScheduling.PreferLowLatency();
+            if(uiTest){
+                Console.WriteLine(highQoS ? "Scheduling: high QoS" : "Scheduling: inherited");
+                Panel.VerifyUI();
+                return 0;
+            }
             panel=new Panel();
             if(verify){panel.Verify();return 0;}
             app.MainWindow=panel.Window;

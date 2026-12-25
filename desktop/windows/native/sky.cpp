@@ -406,6 +406,7 @@ struct Engine {
   VisualTeam team;
   std::array<Tile, 270> tiles;
   Bytes previous, cache, raw;
+  bool rawValid = false;
   Vec numbers;
   float absence = 0;
   std::array<int, 10> digitPosition{};
@@ -527,7 +528,10 @@ struct Engine {
     Vec logits;
     // Reuse only on exact equality. No action or history update occurs until
     // comparison completes. A changed frame always computes fresh logits.
-    if (!matchesWhile<W * H * 4>(team, raw, pixels, [&] { logits = controller(0); })) {
+    const bool changed = !rawValid ||
+        !matchesWhile<W * H * 4>(team, raw, pixels, [&] { logits = controller(0); });
+    if (changed) {
+      rawValid = false;
       Bytes g(W * H);
       Map frame{100, 160, Vec(100 * 160 * 3)};
 #if defined(_MSC_VER) && defined(__AVX2__)
@@ -592,7 +596,7 @@ struct Engine {
       float absent = prediction[10] == 1.f
                          ? 1.f
                          : std::max(prediction[10], heads[1][10]);
-      raw.assign(pixels, pixels + W * H * 4);
+
       // locate() receives only previous. Its equality proof expires on every
       // replacement, including changes that did not run the locator.
       previousMatchesCache = false;
@@ -616,6 +620,24 @@ struct Engine {
       out.direction = action >= 26 ? -1 : 1;
       out.x = (action % 2 ? 3 : 1) * W / 4;
       out.y = H / 2;
+    }
+    if (changed) {
+      // Capture the next comparison snapshot after the locator has finished
+      // walking its tile buffers. Never reuse a partially updated snapshot.
+      constexpr size_t size = W * H * 4;
+      constexpr size_t part = size / VisualTeam::workers;
+      static_assert(part * VisualTeam::workers == size && part % 32 == 0);
+      raw.resize(size);
+      team.together([&](size_t lane) {
+        if (lane == 0) return;
+        const size_t start = (lane - 1) * part;
+        // Cacheable stores, for the next request on the same frame.
+        for (size_t i = start; i < start + part; i += 32) {
+          auto v = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(pixels + i));
+          _mm256_storeu_si256(reinterpret_cast<__m256i *>(raw.data() + i), v);
+        }
+      });
+      rawValid = true;
     }
   }
 };
