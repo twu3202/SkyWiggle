@@ -58,6 +58,7 @@ internal static class EngineMessages {
         case "请先读取目标窗口的编号。":return "Show the numbers for the target window first.";
         case "编号位置已经变化，请重新读取。":return "The numbered target moved. Refresh the numbers.";
         case "模型运行失败。":return "The model failed to run.";
+        case "无法确认数字按键，请手动选点。":return "Could not verify a digit key. Run “scan” and select a point manually.";
         case "模型没有确认目标或方向，已停止。":return "Stopped because the model could not verify the target or direction.";
 
         // LiveRun.cs

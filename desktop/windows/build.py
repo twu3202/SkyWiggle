@@ -20,7 +20,7 @@ SOURCES = """
     TurnProsody Recheck Capture LiveVideo Clauses DesktopActions
     PlannerUI LocalDictation AuthorizedUI ExternalWrite PadUI BlankPad
     DraftUI App LaunchIntent AppCatalog CommandBar Lifetime
-    FolderIntent FolderNavigation DraftGuard EngineMessages EnglishCommand VerifyUI
+    FolderIntent FolderNavigation DraftGuard EngineMessages EnglishCommand VerifyUI PlannerChecks
     AssemblyInfo
 """.split()
 
@@ -83,7 +83,7 @@ def native(out):
                "/I.", f"/I{shared}"]
     link = ["/link", "/INCREMENTAL:NO", "/Brepro"]
     subprocess.run([*options, "/c", src / "Regions.cpp", src / "Resize.cpp"], cwd=out, check=True)
-    exports = ["sw_step", "sw_create", "sw_destroy", "sw_regions", "sw_resize"]
+    exports = ["sw_step", "sw_digit_supported", "sw_create", "sw_destroy", "sw_regions", "sw_resize"]
     subprocess.run([*options, src / "sky.cpp", "Regions.obj", "Resize.obj", "/LD",
                     "/Fe:SkyVision.dll", *link, *["/EXPORT:" + name for name in exports]],
                    cwd=out, check=True)

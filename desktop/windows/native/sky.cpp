@@ -386,14 +386,20 @@ struct Tile {
       return false;
     pixels.swap(frame);
     data.clear();
-    int count = 0;
-    for (int i = 20; i < 78 && count < 2; i += 2)
-      for (int j = 20; j < 98 && count < 2; j += 2) {
-        int u = i * 120 + j;
-        count += std::abs(pixels[u] - pixels[u + 240]) > 26 &&
-                 std::abs(pixels[u] - pixels[u + 2]) > 26;
-      }
-    if (count < 2)
+    // A thin stroke can straddle the stride-two lattice. Recheck only
+    // marginal tiles on a shifted lattice before running the locator.
+    auto corners = [&](int phase) {
+      int count = 0;
+      for (int i = 20 + phase; i < 78 && count < 2; i += 2)
+        for (int j = 20 + phase; j < 98 && count < 2; j += 2) {
+          int u = i * 120 + j;
+          count += std::abs(pixels[u] - pixels[u + 240]) > 26 &&
+                   std::abs(pixels[u] - pixels[u + 2]) > 26;
+        }
+      return count;
+    };
+    int count = corners(0);
+    if (count == 0 || (count == 1 && corners(1) < 2))
       return false;
     Map patch{100, 120, Vec(12000)};
     for (int i = 0; i < 12000; i++)
@@ -687,3 +693,5 @@ extern "C" int sw_step(void *ptr, const uint8_t *pixels, size_t bytes,
     return -3;
   }
 }
+
+#include "digit_guard.h"

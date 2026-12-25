@@ -324,6 +324,8 @@ internal sealed class Model : IDisposable {
     IntPtr ptr=sw_create();
     public Model(){ Halt.Unless(ptr!=IntPtr.Zero,"视觉模型不可用。"); }
     public void Dispose(){if(ptr!=IntPtr.Zero){sw_destroy(ptr);ptr=IntPtr.Zero;}}
+    [DllImport("SkyVision.dll",CallingConvention=CallingConvention.Cdecl)]
+    static extern int sw_digit_supported(IntPtr model,int query);
     public static Region[] Regions(Shot image){
         Region[] found=new Region[128];
         int n=sw_regions(image.Data,(UIntPtr)image.Data.Length,found,found.Length);
@@ -468,6 +470,10 @@ internal sealed class Model : IDisposable {
             Answer a=new Answer();uint[] codes=c.Goal.Select(v=>(uint)v).ToArray();
             lock(this) {
                 Halt.Unless(ptr!=IntPtr.Zero && sw_step(ptr,image.Data,(UIntPtr)image.Data.Length,codes,(UIntPtr)codes.Length,out a)==0,"模型运行失败。");
+                // Check the same cached frame under the engine lock.
+                if(c.Query>=0 && c.Query<10)
+                    Halt.Unless(a.intent==c.Query && a.query==c.Query && sw_digit_supported(ptr,c.Query)==1,
+                        "无法确认数字按键，请手动选点。");
             }
             Halt.Unless(a.probability>=0.50 && a.query==c.Query && a.direction==c.Direction,"模型没有确认目标或方向，已停止。");
             result.At=c.Direction==0?new Point(a.x,a.y):

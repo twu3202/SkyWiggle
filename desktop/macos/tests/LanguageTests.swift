@@ -23,6 +23,7 @@ import Combine
         check(en.translate("向下滚动 3 行") == "Scroll down 3 lines", "direction")
         check(en.translate("输入「上海」") == "Type “上海”", "user text preserved")
         check(en.translate("已发送至 中文菜单，未验证结果。") == "Sent to 中文菜单. Check the result.", "app title preserved")
+        check(en.translate("点击已发送，无法验证插入点。").hasPrefix("Click sent."), "post-click feedback")
         check(en.translate("访达 · 主目录") == "Finder · Home", "folder")
         check(en.translate("访达 · 项目") == "Finder · 项目", "folder name preserved")
         check(en.translate("没有听清，请重新听写。").hasPrefix("Couldn"), "voice warning")

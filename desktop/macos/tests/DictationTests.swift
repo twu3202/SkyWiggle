@@ -81,6 +81,18 @@ struct DictationTests {
     try t.add("do", start: 2, end: 3, final: true)
     try t.add("n't", start: 3, end: 4, final: true)
     check(t.blocked, "negation across segments")
+    for (first, second, expected) in [
+      ("Click", "6", "Click 6"), ("Click", " 6", "Click 6"), ("Click", "six", "Click six"),
+      ("Click on the number", "6", "Click on the number 6"), ("Select key", "0", "Select key 0"),
+      ("点击", "6", "点击6"), ("Qwen", "4", "Qwen4"), ("Type \"Qwen", "4\"", "Type \"Qwen4\""),
+      ("Type", "\"hello\"", "Type \"hello\""), ("Click", "\"Help\"", "Click \"Help\"")
+    ] {
+      var segments = DictationTranscript(veto: veto)
+      try segments.add(first, start: 0, end: 1, final: true)
+      try segments.add(second, start: 1, end: 2, final: true)
+      let (full, _) = try segments.confirmed()
+      check(full == expected, "segment boundary \(first) + \(second)")
+    }
     var empty = DictationTranscript(veto: veto)
     rejects("no transcript") { _ = try empty.confirmed() }
     rejects("invalid timestamps") { try empty.add("a", start: 0, end: .nan, final: true) }

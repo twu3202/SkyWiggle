@@ -51,7 +51,7 @@ internal static class Goals {
     public static List<Objective> Parse(string text,string[] titles,int active){
         Halt.Unless(titles!=null&&titles.Length>=1&&titles.Length<=16&&titles.All(t=>t!=null&&t.Length<=500),"请限定目标窗口。");
         Halt.Unless(!String.IsNullOrWhiteSpace(text)&&text.Length<=350&&!Regex.IsMatch(text,@"[\x00-\x1f\u007f\u00a7\u00a4]"),"输入一条简短目标。");
-        Halt.Unless(!StopIntent.Denied(text)&&!Risk.IsMatch(text),"检测到否定、接管或敏感操作。");
+        Halt.Unless(!StopIntent.Hard(text)&&!Risk.IsMatch(text)&&!StopIntent.Denied(EnglishCommand.IntentText(text)),"检测到否定、接管或敏感操作。");
         var values=new List<string>();
         string expr=Regex.Replace(text.Trim(),@"[「“""]([^」”""]+)[」”""]",m=>{
             string s=m.Groups[1].Value;CheckText(s);values.Add(s);return "§"+(values.Count-1)+"§";
@@ -87,13 +87,21 @@ internal static class Goals {
             if(role=="label"&&args.Count==0&&Regex.IsMatch(part,"切到|切换到|显示|激活"))role="window";
             Halt.Unless(role!="","暂不支持这个目标。");
             if(args.Count==0&&role!="window"){
-                if(Regex.IsMatch(part,@"同一|同样|相同|刚才|上述|之前|这个词|该词|这段|原文|同词|也查|同一个|上一段")&&previous!=null)args.Add(previous);
-                else if(values.Count==1 && (role=="search"||role=="edit"||role=="count"))args.Add(values[0]);
-                else {
-                    string plain=Regex.Replace(part,@"¤\d+¤|[。！!?？]","").Trim();
-                    var m=Regex.Match(plain,@"(?:输入|写入|搜索|查找|点击|展开|打开|选择|填入|统计|检索)(?:文字|一下)?\s*(.+?)(?:的词数|的字数|菜单)?$");
-                    Halt.Unless(m.Success,"请用「文字」指定内容或标签。");
-                    args.Add(m.Groups[1].Value.Trim());
+                // Bind literals locally. A quote in another clause is never a default.
+                string plain=Regex.Replace(part,@"¤\d+¤|[。！!?？]","").Trim();
+                var m=Regex.Match(plain,@"(?:输入|写入|键入|填写|搜索|查找|点击|展开|打开|选择|填入|统计|检索)(?:文字|一下)?\s*(.+?)(?:的词数|的字数|菜单)?$");
+                string valueHere=m.Groups[1].Value.Trim();
+                bool textRole=role=="search"||role=="edit"||role=="count"||role=="convert";
+                bool reference=Regex.IsMatch(valueHere,@"^(?:同样|相同|同一段|同一个|上一段|原文|这个词|该词|这段|同词)(?:的)?(?:文字|内容|文本|词)?$");
+                if(valueHere.Length==0 && Regex.IsMatch(plain,@"(?:同样|相同|上一段)(?:的内容)?(?:输入|写入|搜索|查找|填入|统计|检索)$"))
+                    reference=true;
+                if(reference){
+                    Halt.Unless(textRole&&previous!=null,"请用「文字」指定内容或标签。");
+                    args.Add(previous);
+                }else{
+                    Halt.Unless(valueHere.Length>0&&!Regex.IsMatch(valueHere,@"^(?:它|那个|这个|一样|同上|前者|后者|刚才|上述|之前|文字|一下|上一个|另一个|上面那个|相同的那个)$"),
+                        "请用「文字」指定内容或标签。");
+                    args.Add(valueHere);
                 }
             }
             Halt.Unless(args.Count<=1,"一句中多个值不明确，请分句。");

@@ -9,7 +9,7 @@ import Combine
     var preflight: (SurfaceAction,WindowFrame) throws -> Void = { try WindowSurface.preflight($0,on:$1) }
     var activate: (WindowTarget) throws -> Void = { try WindowSurface.activate($0) }
     var wait: (WindowTarget) async throws -> Void = { try await WindowSurface.waitForFocus($0) }
-    var perform: (SurfaceAction,WindowFrame) async throws -> Void = { try await WindowSurface.perform($0,on:$1) }
+    var perform: (SurfaceAction,WindowFrame) async throws -> WindowSurface.Delivery = { try await WindowSurface.perform($0,on:$1) }
     var reset: () -> Void = { WindowSurface.reset() }
     var armEscape: () throws -> Void = { throw SurfaceError("无法启用 Esc 停止键。") }
     var disarm: () -> Void = {}
@@ -229,8 +229,12 @@ struct Review: Identifiable {
             action = {
                 try await self.io.wait(frame.target)
                 try Task.checkCancellation()
-                try await self.io.perform(event,frame)
+                let delivery = try await self.io.perform(event,frame)
                 try Task.checkCancellation()
+                if delivery == .caretUnavailable {
+                    self.message = "点击已发送，无法验证插入点。"
+                    return
+                }
                 self.message = "已发送至 \(frame.target.app)，未验证结果。"
             }
         }

@@ -359,7 +359,9 @@ enum WindowSurface {
         }
     }
 
-    static func perform(_ action: SurfaceAction, on frame: WindowFrame) async throws {
+    enum Delivery { case sent, caretUnavailable }
+
+    static func perform(_ action: SurfaceAction, on frame: WindowFrame) async throws -> Delivery {
         let prior = clicked, token = generation, pending = armed
         clicked = nil
         armed = nil
@@ -384,19 +386,29 @@ enum WindowSurface {
         // Dispatch a complete down/up pair without suspension. No global fallback or retry.
         for event in events { event.postToPid(ticket.target.pid) }
         InputFocus.clear()
-        if case .click(let pixel) = action, let point = try? frame.global(pixel) {
-            let sent = ContinuousClock.now
-            // Do not hold up click delivery or implicitly authorize typing.
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(75))
-                guard token == generation, armed == nil, canPost,
-                      (try? verify(ticket.target, dispatching:true)) != nil else { return }
-                do {
-                    try InputFocus.record(ticket.target, click:point)
-                    guard token == generation, (try? inputCounts()) == ticket.counts else { InputFocus.clear(); return }
-                    clicked = (ticket.target,sent)
-                } catch { if token == generation { InputFocus.clear() } }
+        guard case .click(let pixel) = action else { return .sent }
+        let sent = ContinuousClock.now, deadline = sent + .milliseconds(300)
+        // The pair has already been sent. Keep the panel hidden and Esc armed
+        // until sampling finishes. Never retry a click to obtain a caret.
+        func stillCurrent() -> Bool {
+            !Task.isCancelled && token == generation && armed == nil && canPost && canCapture &&
+                (try? inputCounts()) == ticket.counts &&
+                (try? verify(ticket.target, dispatching: true)) != nil && .now < deadline
+        }
+        do {
+            try await Task.sleep(until: sent + .milliseconds(75), clock: .continuous)
+            guard stillCurrent() else { return .caretUnavailable }
+            // read() has a separate 180 ms budget for accessibility calls.
+            try InputFocus.record(ticket.target, click: frame.global(pixel))
+            guard stillCurrent() else {
+                if token == generation { InputFocus.clear() }
+                return .caretUnavailable
             }
+            clicked = (ticket.target, sent)
+            return .sent
+        } catch {
+            if token == generation { InputFocus.clear() }
+            return .caretUnavailable
         }
     }
 

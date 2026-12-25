@@ -13,6 +13,18 @@ internal static class EnglishCommand {
     static readonly Regex Sensitive=new Regex(
         @"delete|pay|buy|send|submit|reset|remove|install|save|transfer|confirm|accept|allow|password|sign.?in|logout|publish|checkout|shutdown|post|download|permission|format|approve|purchase|erase|run|exit|quit|discard",CI);
 
+    // Only mask the payload of a single, strictly delimited ASCII type command
+    // for the character classifier. Keep hard stops and risk checks on full text.
+    public static string IntentText(string text){
+        var m=Regex.Match(text,@"\A输入「([a-z0-9][a-z0-9 .!?_-]{0,127})」\z",CI);
+        if(!m.Success)return text;
+        var literal=m.Groups[1].Value;
+        string compact=literal.Replace(" ","");
+        Halt.Unless(!StopWords.IsMatch(literal)&&!Sensitive.IsMatch(literal)&&
+            !StopWords.IsMatch(compact)&&!Sensitive.IsMatch(compact),"检测到否定、接管或敏感操作。");
+        return "输入";
+    }
+
     // null is a veto. Pass through non-English commands for existing checks.
     public static string Canonical(string raw){
         if(raw==null||raw.Length>140||StopWords.IsMatch(raw))return null;

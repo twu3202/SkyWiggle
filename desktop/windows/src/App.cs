@@ -462,7 +462,7 @@ internal sealed partial class Panel {
         if(UI<CheckBox>("CorrectionOnce").IsChecked!=false)throw new Exception("grace not cleared");
         if(UI<CheckBox>("AutoWriteOnce").IsChecked!=false)throw new Exception("release not cleared");
         SpokenWrite.Verify();
-        StopIntent.Verify();
+        PlannerChecks.Verify();
         string[] names={"Left document","Right document"};
         var tasks=Goals.Parse("在《Left》输入「Cloud」，并打开《Right》的「View」菜单。",names,-1);
         var first=new Planner(tasks).Step(-1,null,null);

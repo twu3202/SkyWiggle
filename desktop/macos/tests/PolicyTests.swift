@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import CoreGraphics
 
 // The desktop app is never launched. Only bundled synthetic fixture files are read.
 @main struct PolicyTests {
@@ -28,6 +29,24 @@ import ImageIO
         let target = WindowTarget(id:22,pid:23,app:"Fixture",title:"Digits",bounds:CGRect(x:30,y:50,width:1440,height:900),
                                   bundleID:"fixtures.offline",launched:Date(timeIntervalSince1970:10))
         var good = 0, declined = 0, wrong = 0, raw = 0
+        var masked = 0, shifted = 0
+        func keyBox(_ k: Int) -> CGRect {
+            if k == 0 { return CGRect(x: 96, y: 665, width: 350, height: 101) }
+            return CGRect(x: 96 + (k - 1) % 3 * 181, y: 332 + (2 - (k - 1) / 3) * 111,
+                          width: 169, height: 101)
+        }
+        func changed(_ image: CGImage, mask: CGRect? = nil, dx: CGFloat = 0) throws -> WindowFrame {
+            let ctx = CGContext(data: nil, width: 1440, height: 900, bitsPerComponent: 8,
+                                bytesPerRow: 5760, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.setFillColor(gray: 1, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: 0, width: 1440, height: 900))
+            ctx.draw(image, in: CGRect(x: dx, y: 0, width: 1440, height: 900))
+            if let mask {
+                ctx.fill(CGRect(x: mask.minX, y: 900 - mask.maxY, width: mask.width, height: mask.height))
+            }
+            return try WindowFrame(target: target, source: ctx.makeImage()!)
+        }
         for i in 0..<6 {
             let url = URL(fileURLWithPath:"../../examples/frame\(i).png")
             let source = CGImageSourceCreateWithURL(url as CFURL,nil)!
@@ -44,7 +63,21 @@ import ImageIO
                     if hit { good += 1 } else { wrong += 1 }
                 } else { declined += 1 }
                 if i == 0 && digit == 6 { check(a.x == 540 && a.y == 492) }
-                if i == 0 && digit == 1 { check(proposed.action == nil) }
+                if i == 0 && digit == 1 { check(proposed.action != nil && hit) }
+            }
+            // Mask just the key. Leave the matching page numbers visible.
+            let moved = try changed(frame.image, dx: 2)
+            for k in 0...9 {
+                let command = try Request.parse("click \(k)")
+                let hidden = try changed(frame.image, mask: keyBox(k))
+                let missing = try await v.propose(command, on: hidden)
+                check(missing.action == nil)
+                masked += 1
+                if case .click(let p) = try await v.propose(command, on: moved).action {
+                    try WindowSurface.preflight(.click(p), on: moved)
+                    check(keyBox(k).offsetBy(dx: 2, dy: 0).contains(p))
+                    shifted += 1
+                }
             }
             for up in [true,false] {
                 for left in [true,false,nil] as [Bool?] {
@@ -56,7 +89,9 @@ import ImageIO
             }
         }
         print("Synthetic digit proposals raw=\(raw)/54, guarded=\(good) correct, \(wrong) wrong, \(declined) manual")
-        check(raw == 48 && good > 0 && wrong == 0 && good + declined == 54)
+        check(raw == 54 && good == 54 && wrong == 0 && declined == 0)
+        check(masked == 60 && shifted > 0)
+        print("Missing keys: \(masked)/60 manual. Shifted: \(shifted)/60 correct, rest manual.")
         print("PolicyTests PASS \(n) checks. No OCR service or event delivery.")
     }
 }

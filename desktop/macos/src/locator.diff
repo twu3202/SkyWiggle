@@ -43,7 +43,7 @@
  }
  struct Tile {
    Bytes pixels;
-@@ -331,8 +342,7 @@
+@@ -337,8 +348,7 @@
      // Only the central 15x20 cells are consumed. For the frozen locator,
      // valid convolutions start at full-map offsets 1,1,2,3,4,5 respectively.
      // The final receptive field is 41x41, fitting the 20-pixel tile halo.

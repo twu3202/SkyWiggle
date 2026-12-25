@@ -10,6 +10,8 @@ Type `open browser`, say a short command, or pick a point in a window. Press **E
 
 [Windows](docs/desktop/windows.txt) · [macOS](docs/desktop/mac.txt) · [Model weights](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer) · [Benchmarks](docs/desktop/results.md) · [中文](docs/desktop/zh.md)
 
+**Building from source?** The current source adds checks for ambiguous digit keys, separates text across windows and verifies the caret before restoring the Mac panel. The [v0.3.0 downloads](https://github.com/twu3202/SkyWiggle/releases/tag/v0.3.0) predate these changes. [See what we tested](docs/desktop/results.md#source-checks).
+
 ## GPU-free inference
 
 **6.20 ms on Apple M5. 12.44 ms on Intel Core i5.** Those are median times to propose a target when the frame changes. When only the target changes, both CPUs take less than half a millisecond at the median.
@@ -19,7 +21,7 @@ Type `open browser`, say a short command, or pick a point in a window. Press **E
 | macOS · Apple M5 | **6.20 ms** | 21.99 ms | **0.18 ms** | 0.22 ms |
 | Windows · Intel Core i5-14600KF | **12.44 ms** | 30.71 ms | **0.36 ms** | 0.74 ms |
 
-Each platform ran 10,800 visual predictions on nine prepared frames. Timing starts with pixels in memory and ends at an action proposal. It excludes screen capture, OCR, speech, confirmation and input delivery. [Method, accuracy and limits](docs/desktop/results.md)
+For the v0.3.0 packages, each platform ran 10,800 visual predictions on nine prepared frames. Timing starts with pixels in memory and ends at an action proposal. It excludes screen capture, OCR, speech, confirmation and input delivery. [Method, accuracy and limits](docs/desktop/results.md)
 
 The visual policy needs no CUDA, dedicated GPU, API key or model server. Windows uses Direct3D 11 for window capture. System graphics and optional OS speech services can still use hardware acceleration.
 
@@ -27,7 +29,7 @@ The visual policy needs no CUDA, dedicated GPU, API key or model server. Windows
 
 The visual controller has **114,414 parameters**. Both passes share one **4,872-parameter block**. The locator reuses unchanged tiles, so a new request on the same screen can use the cached visual features while the controller reconsiders the instruction.
 
-We used a 35B teacher offline during training. The desktop app runs the small student locally. Windows, macOS and the standalone [Skydive-Style-Looped-Transformer](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer) use the same visual weights. [Explore the model](docs/model.md) or try the six-frame demo without granting desktop access.
+We used a 35B teacher offline during training. The desktop app runs the visual policy locally. Windows, macOS and the standalone [Skydive-Style-Looped-Transformer](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer) use the same visual weights. [Explore the model](docs/model.md) or try the six-frame demo without granting desktop access.
 
 ## Where SkyWiggle fits
 
@@ -67,7 +69,9 @@ Try `scroll down`, `click 6`, `click "Help"` or `type "hello"`. Check the select
 
 **Voice is optional.** Dictation fills a draft. After about 700 ms of silence you can finish manually. Automatic completion waits for about 1.6 seconds of quiet. Read back names, numbers and negatives before submitting. For the shortest path, type the command.
 
-**What still trips it up.** On the six-image keypad demo the raw model hit 144/162 targets in each timing condition. It consistently missed key 1. It can also mistake a label for a button. New layouts, long instructions and corrections in speech are hard. Current desktop builds do not offer unrestricted autonomous planning or a verified speech-to-click latency target. The Windows ZIP is unsigned. The Mac build has a local ad hoc signature and no Apple notarization. Both builds have offline checks only for these versions.
+**What still trips it up.** The current source completed all 54 keypad simulations on the shared layout. It still missed three of 36 menu tasks. New layouts, small labels and speech corrections remain difficult. A model prediction of `done` can accompany a wrong or missing result. [Check the outcome independently](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer#how-to-verify-completion).
+
+The apps support a limited command set. Speech-to-click latency remains unverified. The Windows ZIP is unsigned. The Mac build has a local ad hoc signature and no Apple notarization. The desktop checks used isolated fixtures.
 
 ## Run the visual demo without desktop access
 
@@ -80,7 +84,7 @@ python3 -m pip install -r requirements.txt
 bash scripts/build.sh
 python3 skywiggle.py demo
 python3 skywiggle.py predict examples/frame0.png '点击6键'
-python3 skywiggle.py bench
+python3 skywiggle.py bench --paired
 ```
 
 The example asks the model to scroll, read the yellow number and point to its matching key. The expected sequence is four scrolls, a point at **(540, 492)**, then stop. The recorded images advance independently. The CLI uses canonical Chinese instructions internally.

@@ -80,6 +80,7 @@ import CoreGraphics
                 guard reviewed.matches(current, around: action.point) else { throw SurfaceError("changed") }
                 actions.append(action)
                 events.append("perform")
+                return .sent
             },
             reset: { resets += 1 },
             armEscape: { check(!armed); armed = true; events.append("arm") },
@@ -111,6 +112,18 @@ import CoreGraphics
             await submit("选点")
             s.point(center, id: reviewID())
             return reviewID()
+        }
+
+        // Exercise the joiner and parser together, with no speech service.
+        let veto = try DraftVeto(url: URL(fileURLWithPath: "resources/NegModel.json"))
+        for parts in [["Click","6"],["Click on the number","6"],["点击","6"]] {
+            var transcript = DictationTranscript(veto: veto)
+            for (i, part) in parts.enumerated() {
+                try transcript.add(part, start: Double(i), end: Double(i+1), final: true)
+            }
+            let (joined, denied) = try transcript.confirmed()
+            let parsed = try Request.parse(joined)
+            check(!denied && parsed == .digit(6))
         }
 
         // Selection is required. Unrecognized or denied intents never request pixels.
@@ -194,6 +207,39 @@ import CoreGraphics
         guard case .scroll(center, -3) = actions.last else { fatalError("wrong scroll") }
         events = []
         actions = []
+
+        // A sent click is never replayed if its optional caret check fails.
+        let caret = Gate()
+        s.io.perform = { action, _ in
+            actions.append(action)
+            await caret.pause()
+            return .caretUnavailable
+        }
+        s.confirm(await pick())
+        await until { caret.waiting }
+        check(armed && s.busy && !events.contains("show"))
+        caret.release()
+        await until { !s.busy }
+        check(actions.count == 1 && s.text.isEmpty && events.last == "show")
+        check(s.message == "点击已发送，无法验证插入点。")
+        events = []
+        actions = []
+        let late = Gate()
+        s.io.perform = { action, _ in
+            actions.append(action)
+            await late.pause()
+            return .sent
+        }
+        s.confirm(await pick())
+        await until { late.waiting }
+        s.stop()
+        late.release()
+        await until { late.returned }
+        check(!armed && actions.count == 1 && !events.contains("show") && s.target == nil)
+        s.io = ports
+        await choose()
+        actions = []
+        events = []
 
         // Injection failures must revoke the pending confirmation and avoid dispatch.
         current = changed

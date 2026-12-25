@@ -3,6 +3,7 @@
 import argparse
 import ctypes as C
 import json
+import math
 from pathlib import Path
 import statistics
 import sys
@@ -82,6 +83,39 @@ class Native:
         return dict(op={22: "escape", 23: "done", 28: "stop"}[v.intent], **item)
 
 
+def verify_completion(action, readback, *, timeout_s=0.3, max_checks=4, interval_s=0.02):
+    """Check a terminal proposal using an independent, nonblocking observation.
+
+    readback() returns True on a verified match, False on a contradiction
+    or None when no fresh evidence is available. Never resend an action here.
+    The deadline limits polling. The caller must bound its own I/O.
+    """
+    op = action["op"]
+    if op != "done":
+        return "stopped" if op == "stop" else "running"
+    if (not isinstance(max_checks, int) or max_checks < 1
+            or not math.isfinite(timeout_s) or timeout_s <= 0
+            or not math.isfinite(interval_s) or interval_s < 0):
+        raise ValueError("Expected a finite deadline and a positive check limit")
+    deadline = time.monotonic() + timeout_s
+    for i in range(max_checks):
+        if time.monotonic() >= deadline:
+            break
+        verdict = readback()
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        if verdict is True:
+            return "confirmed"
+        if verdict is False:
+            return "mismatch"
+        if verdict is not None:
+            raise TypeError("readback must return True, False or None")
+        if i + 1 < max_checks and interval_s:
+            time.sleep(min(interval_s, remaining))
+    return "unverified"
+
+
 def image_bytes(path):
     """Fit the image into the canvas. Results refer to this padded canvas."""
     from PIL import Image, ImageOps
@@ -127,8 +161,9 @@ def demo():
                 raise RuntimeError(f"Missed target on frame {i}")
 
 
-def samples(frames, repeats):
-    # Per round, "changed" cycles through 18 frame/digit pairs three times.
+def samples(frames, repeats, paired=False):
+    # Legacy changed-frame order repeats 18 pairs. Paired order rotates
+    # the frame offset on each digit and covers the full Cartesian product.
     # "same" primes each frame, then measures all 54 pairs once per round.
     for case in ("changed", "same"):
         with Native() as engine:
@@ -138,7 +173,12 @@ def samples(frames, repeats):
                 if case == "same":
                     engine.step(frames[ix], "点击9键")
                 for j in range(9):
-                    index = ix if case == "same" else (9 * i + j) % 6
+                    if case == "same":
+                        index = ix
+                    elif paired:
+                        index = (i + j) % 6
+                    else:
+                        index = (9 * i + j) % 6
                     k = j + 1
                     r = measure(engine, frames[index], f"点击{k}键")
                     x, y = r.get("xy", [-1, -1])
@@ -154,6 +194,7 @@ def summarize(rows):
         yield dict(
             case=case,
             n=len(group),
+            unique_pairs=len({(r["frame"], r["digit"]) for r in group}),
             correct=sum(r["hit"] for r in group),
             median_ms=round(statistics.median(ms), 4),
             mean_ms=round(statistics.fmean(ms), 4),
@@ -167,6 +208,7 @@ def main():
     sub.add_parser("demo", help="run the six-frame exercise")
     b = sub.add_parser("bench", help="time in-memory decisions including misses")
     b.add_argument("--rounds", type=int, default=3)
+    b.add_argument("--paired", action="store_true", help="cover all 54 pairs in each condition")
     b.add_argument("--raw", action="store_true", help="print all rows as JSON lines")
     p = sub.add_parser("predict", help="propose an action for a PNG or JPEG")
     p.add_argument("image", type=Path)
@@ -183,7 +225,7 @@ def main():
     elif args.op == "bench":
         if not 1 <= args.rounds <= 100:
             parser.error("--rounds must be 1..100")
-        rows = list(samples(dataset(), args.rounds))
+        rows = list(samples(dataset(), args.rounds, args.paired))
         for r in (rows if args.raw else summarize(rows)):
             print(json.dumps(r))
 

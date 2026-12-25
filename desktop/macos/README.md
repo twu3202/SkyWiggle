@@ -18,6 +18,8 @@ Both scripts pack the checked-in model weights, apply [the locator optimization]
 
 The seven test suites use synthetic images, audio packets, temporary app fixtures and simulated desktop actions. Neither script opens the app. The tests do not exercise system permission prompts, screen capture, live OCR, microphone input or event delivery.
 
+In the current source, a confirmed click is delivered before caret sampling. The panel stays hidden during the check. An unverified caret cannot authorize text entry. If you see a click receipt without a verified insertion point, inspect the application before deciding what to do next.
+
 ## Runtime requirements
 
 The app targets macOS 14 or later on Apple silicon. Selecting a window may require Screen Recording access. Sending input requires Accessibility access. Optional dictation requires macOS 26 or later, microphone access and installed offline speech assets. Dictation fills a draft for review.

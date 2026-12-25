@@ -50,6 +50,7 @@ extension AppLanguage {
         "无法创建系统输入事件。":"Couldn’t create an input event.",
         "请在普通可编辑文本区内确认点击，只保留一个插入点。":"Click in a multiline editor with one caret and no selection.",
         "窗口、文本区或插入点已变化，请重新确认点击。":"Window, editor or caret changed. Confirm a new click.",
+        "点击已发送，无法验证插入点。":"Click sent. Couldn’t verify the text insertion point.",
         "请先确认点击目标文本区。":"Confirm a click in the target editor first.",
         "无法安全核对焦点和插入点，请重新点击受支持的文本区。":"Couldn’t verify focus and caret. Click in a supported editor again.",
         "语音稿已锁定。请修改文字或重新听写，未执行。":"Draft locked. Edit the text or dictate again. No action was sent.",

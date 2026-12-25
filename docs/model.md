@@ -12,9 +12,15 @@ A tile detector uses the green plane to locate controls. For numeric targets a l
 
 The native packer checks five checkpoint digests in [training](../training), folds batch normalization and emits 250,229 FP32 visual inference values. The generated header is build-local. See [pack.py](../native/pack.py) and [the engine](../native/sky.cpp).
 
+When a tile has exactly one strong corner on the stride-two sampling grid, the locator checks a shifted grid before discarding it. Only marginal tiles incur this extra check. The desktop [digit guard](../native/digit_guard.h) uses scores, position collisions and two cross-sections per axis to check for a centered control boundary. Borderless keys and distorted images can require manual selection. The raw model can still propose a page number as a key.
+
+## Verifying outcomes
+
+The policy’s `done` ends its proposals. Use a fresh application observation to establish success. The standalone Python helper `verify_completion(action, readback)` accepts a nonblocking callback returning true for a match, false for a mismatch and `None` for missing evidence. It bounds the number of observations and never dispatches or repeats an action. [Run the feedback controls](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer/blob/main/feedback.py).
+
 ## Origin and scope
 
-An earlier TinyLoop student learned from an offline INT4 quantization of [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B). Its shared block initialized the visual workflow policy. The CNNs, action head and workflow fine-tuning use project-generated tasks, synthetic pages, controls and glyphs. This package contains the student's inference tensors. There is no 35B runtime or external model service. No same-data experiment establishes a causal advantage from the teacher initialization.
+An earlier TinyLoop student learned from an offline INT4 quantization of [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B). Its shared block initialized the visual workflow policy. The CNNs, action head and workflow fine-tuning use project-generated tasks, synthetic pages, controls and glyphs. This package contains the downstream visual policy’s inference tensors. There is no 35B runtime or external model service. No same-data experiment establishes a causal advantage from the teacher initialization.
 
 Windows uses two local Zipformer recognizers for Mandarin dictation. macOS uses Apple SpeechAnalyzer with installed language assets. Speech produces a draft for review. Neither recognizer determines the depth of the visual Transformer.
 

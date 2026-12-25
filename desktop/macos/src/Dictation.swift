@@ -174,8 +174,19 @@ struct DictationTranscript {
     parts.sort { $0.start < $1.start }
     var joined = ""
     for part in parts {
-      if let a = joined.last, let b = part.text.first, a.isLetter && b.isLetter,
-         a.isASCII || b.isASCII { joined.append(" ") }
+      if let a = joined.last, let b = part.text.first {
+        let wordBreak = a.isLetter && b.isLetter && (a.isASCII || b.isASCII)
+        // Only separate a digit or quoted argument after a complete verb
+        // phrase. Never turn "Qwen" + "4" or a quoted payload into two words.
+        let digit = b.isASCII && b.isNumber
+        let quote = ["\u{22}", "“", "「"].contains(String(b))
+        let prefix = joined.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let argument = !a.isWhitespace && ((digit && prefix.range(
+          of: #"^(?:click|select)(?: on)?(?: the)?(?: number| key)?$"#,
+          options: .regularExpression) != nil) ||
+          (quote && ["click","select","type"].contains(prefix)))
+        if wordBreak || argument { joined.append(" ") }
+      }
       joined += part.text
     }
     text = joined.trimmingCharacters(in: .whitespacesAndNewlines)
