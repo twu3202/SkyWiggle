@@ -1,318 +1,291 @@
 {
-  "Mac M5": {
-    "archive": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 4.0733065,
-      "p50_ms": 4.006666,
-      "p95_ms": 4.6877685
+  "Mac M5 run 1": {
+    "same": {
+      "calls": 9720,
+      "p50_ms": 0.083,
+      "mean_ms": 0.0945438,
+      "p95_ms": 0.1727131,
+      "below_100_us": 7145,
+      "below_1_ms": 9716
+    },
+    "first_retarget": {
+      "calls": 1080,
+      "p50_ms": 0.112354,
+      "mean_ms": 0.1301099,
+      "p95_ms": 0.229406,
+      "below_100_us": 390,
+      "below_1_ms": 1080
     },
     "changed": {
-      "below_1_ms": 0,
       "calls": 1080,
-      "mean_ms": 8.3740048,
-      "p50_ms": 4.949125,
-      "p95_ms": 22.4316851
-    },
-    "chooser": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 4.7232466,
-      "p50_ms": 4.624771,
-      "p95_ms": 5.4230577
-    },
-    "editor": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 4.646759,
-      "p50_ms": 4.516375,
-      "p95_ms": 5.2644348
-    },
-    "fonts": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 4.4245621,
-      "p50_ms": 4.3150415,
-      "p95_ms": 5.0558688
-    },
-    "notice": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 3.9616152,
-      "p50_ms": 3.7935,
-      "p95_ms": 4.5543541
-    },
-    "palette": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 5.6396489,
-      "p50_ms": 5.5611665,
-      "p95_ms": 6.5915066
-    },
-    "qt": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 6.5643312,
-      "p50_ms": 6.3221665,
-      "p95_ms": 7.874575
-    },
-    "same": {
-      "below_1_ms": 9718,
-      "calls": 9720,
-      "mean_ms": 0.0892044,
-      "p50_ms": 0.077459,
-      "p95_ms": 0.1626292
-    },
-    "symbols": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 22.8435458,
-      "p50_ms": 22.2067915,
-      "p95_ms": 26.0842045
-    },
-    "viewer": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 18.4890275,
-      "p50_ms": 17.817896,
-      "p95_ms": 21.5970643
+      "p50_ms": 5.2228335,
+      "mean_ms": 8.786648,
+      "p95_ms": 24.0024622,
+      "below_100_us": 0,
+      "below_1_ms": 0
     }
   },
-  "Mac M5 repeat": {
-    "archive": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 4.3306483,
-      "p50_ms": 4.121771,
-      "p95_ms": 5.1100955
+  "Mac M5 run 2": {
+    "same": {
+      "calls": 9720,
+      "p50_ms": 0.092208,
+      "mean_ms": 0.130227,
+      "p95_ms": 0.2684611,
+      "below_100_us": 5708,
+      "below_1_ms": 9652
+    },
+    "first_retarget": {
+      "calls": 1080,
+      "p50_ms": 0.1281455,
+      "mean_ms": 0.1645308,
+      "p95_ms": 0.3097101,
+      "below_100_us": 293,
+      "below_1_ms": 1071
     },
     "changed": {
-      "below_1_ms": 0,
       "calls": 1080,
-      "mean_ms": 8.8000385,
-      "p50_ms": 5.274979,
-      "p95_ms": 24.0138518
-    },
-    "chooser": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 5.1084469,
-      "p50_ms": 4.7855,
-      "p95_ms": 6.0549208
-    },
-    "editor": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 5.0770434,
-      "p50_ms": 4.7716665,
-      "p95_ms": 6.1723878
-    },
-    "fonts": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 4.6575549,
-      "p50_ms": 4.544146,
-      "p95_ms": 5.4432997
-    },
-    "notice": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 4.178907,
-      "p50_ms": 3.982229,
-      "p95_ms": 5.1789039
-    },
-    "palette": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 5.8612167,
-      "p50_ms": 5.6850415,
-      "p95_ms": 7.1215791
-    },
-    "qt": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 6.7681031,
-      "p50_ms": 6.7100625,
-      "p95_ms": 7.9460018
-    },
-    "same": {
-      "below_1_ms": 9716,
-      "calls": 9720,
-      "mean_ms": 0.0972332,
-      "p50_ms": 0.082167,
-      "p95_ms": 0.174208
-    },
-    "symbols": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 23.9966378,
-      "p50_ms": 23.204604,
-      "p95_ms": 27.6151764
-    },
-    "viewer": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 19.2217889,
-      "p50_ms": 18.562375,
-      "p95_ms": 21.7530461
+      "p50_ms": 6.552084,
+      "mean_ms": 10.9163818,
+      "p95_ms": 30.9004235,
+      "below_100_us": 0,
+      "below_1_ms": 0
     }
   },
-  "Windows i5-14600KF": {
-    "archive": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 6.1378892,
-      "p50_ms": 5.52515,
-      "p95_ms": 9.069795
+  "Windows i5-14600KF A primary": {
+    "same": {
+      "calls": 9720,
+      "p50_ms": 0.0656,
+      "mean_ms": 0.1033807,
+      "p95_ms": 0.247,
+      "below_100_us": 6040,
+      "below_1_ms": 9720
+    },
+    "first_retarget": {
+      "calls": 1080,
+      "p50_ms": 0.15115,
+      "mean_ms": 0.1715917,
+      "p95_ms": 0.34973,
+      "below_100_us": 293,
+      "below_1_ms": 1080
     },
     "changed": {
-      "below_1_ms": 0,
       "calls": 1080,
-      "mean_ms": 9.5185271,
-      "p50_ms": 6.6829,
-      "p95_ms": 21.480575
-    },
-    "chooser": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 6.4641033,
-      "p50_ms": 5.92805,
-      "p95_ms": 9.10567
-    },
-    "editor": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 6.3364292,
-      "p50_ms": 5.9395,
-      "p95_ms": 8.6921
-    },
-    "fonts": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 6.1757908,
-      "p50_ms": 5.68785,
-      "p95_ms": 8.869835
-    },
-    "notice": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 5.7978367,
-      "p50_ms": 5.3693,
-      "p95_ms": 8.968755
-    },
-    "palette": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 7.1647692,
-      "p50_ms": 6.6435,
-      "p95_ms": 9.911875
-    },
-    "qt": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 7.9141658,
-      "p50_ms": 7.35965,
-      "p95_ms": 10.82346
-    },
-    "same": {
-      "below_1_ms": 9720,
-      "calls": 9720,
-      "mean_ms": 0.0995206,
-      "p50_ms": 0.0537,
-      "p95_ms": 0.291105
-    },
-    "symbols": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 21.91832,
-      "p50_ms": 20.96135,
-      "p95_ms": 26.769585
-    },
-    "viewer": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 17.75744,
-      "p50_ms": 17.2419,
-      "p95_ms": 21.38281
+      "p50_ms": 7.11065,
+      "mean_ms": 10.019428,
+      "p95_ms": 22.92698,
+      "below_100_us": 0,
+      "below_1_ms": 0
     }
   },
-  "Windows i5-14600KF second PC": {
-    "archive": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 11.5046408,
-      "p50_ms": 11.55595,
-      "p95_ms": 14.40293
+  "Windows i5-14600KF A repeat": {
+    "same": {
+      "calls": 9720,
+      "p50_ms": 0.0926,
+      "mean_ms": 0.1142224,
+      "p95_ms": 0.262305,
+      "below_100_us": 5146,
+      "below_1_ms": 9720
+    },
+    "first_retarget": {
+      "calls": 1080,
+      "p50_ms": 0.20135,
+      "mean_ms": 0.213225,
+      "p95_ms": 0.38264,
+      "below_100_us": 121,
+      "below_1_ms": 1080
     },
     "changed": {
-      "below_1_ms": 0,
       "calls": 1080,
-      "mean_ms": 20.121452,
-      "p50_ms": 13.8906,
-      "p95_ms": 51.59425
-    },
-    "chooser": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 12.6324317,
-      "p50_ms": 12.77035,
-      "p95_ms": 15.902765
-    },
-    "editor": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 12.7053617,
-      "p50_ms": 12.8344,
-      "p95_ms": 16.149255
-    },
-    "fonts": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 12.0667708,
-      "p50_ms": 11.9868,
-      "p95_ms": 15.477115
-    },
-    "notice": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 10.9695933,
-      "p50_ms": 11.18195,
-      "p95_ms": 13.84473
-    },
-    "palette": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 14.7245767,
-      "p50_ms": 14.98345,
-      "p95_ms": 17.65949
-    },
-    "qt": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 16.5575108,
-      "p50_ms": 16.9059,
-      "p95_ms": 20.307855
-    },
-    "same": {
-      "below_1_ms": 9697,
-      "calls": 9720,
-      "mean_ms": 0.2483097,
-      "p50_ms": 0.2035,
-      "p95_ms": 0.5382
-    },
-    "symbols": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 49.4494083,
-      "p50_ms": 51.4065,
-      "p95_ms": 55.566715
-    },
-    "viewer": {
-      "below_1_ms": 0,
-      "calls": 120,
-      "mean_ms": 40.4827742,
-      "p50_ms": 41.6537,
-      "p95_ms": 46.06588
+      "p50_ms": 7.20685,
+      "mean_ms": 9.9880694,
+      "p95_ms": 22.51934,
+      "below_100_us": 0,
+      "below_1_ms": 0
     }
+  },
+  "Windows i5-14600KF A managed": {
+    "same": {
+      "calls": 9720,
+      "p50_ms": 0.09665,
+      "mean_ms": 0.1196371,
+      "p95_ms": 0.2692,
+      "below_100_us": 4987,
+      "below_1_ms": 9720
+    },
+    "first_retarget": {
+      "calls": 1080,
+      "p50_ms": 0.20205,
+      "mean_ms": 0.2099195,
+      "p95_ms": 0.367305,
+      "below_100_us": 127,
+      "below_1_ms": 1080
+    },
+    "changed": {
+      "calls": 1080,
+      "p50_ms": 8.3487,
+      "mean_ms": 11.0976254,
+      "p95_ms": 24.19699,
+      "below_100_us": 0,
+      "below_1_ms": 0
+    }
+  },
+  "Windows i5-14600KF A paced": {
+    "same": {
+      "calls": 162,
+      "p50_ms": 0.4859,
+      "mean_ms": 0.5137426,
+      "p95_ms": 0.74605,
+      "below_100_us": 0,
+      "below_1_ms": 161
+    },
+    "first_retarget": {
+      "calls": 18,
+      "p50_ms": 0.49765,
+      "mean_ms": 0.5168778,
+      "p95_ms": 0.758435,
+      "below_100_us": 0,
+      "below_1_ms": 18
+    },
+    "changed": {
+      "calls": 18,
+      "p50_ms": 11.0244,
+      "mean_ms": 12.9549667,
+      "p95_ms": 24.993935,
+      "below_100_us": 0,
+      "below_1_ms": 0
+    },
+    "measured_hz": 4.8998
+  },
+  "Windows i5-14600KF B primary": {
+    "same": {
+      "calls": 9720,
+      "p50_ms": 0.10255,
+      "mean_ms": 0.1206184,
+      "p95_ms": 0.252605,
+      "below_100_us": 4716,
+      "below_1_ms": 9720
+    },
+    "first_retarget": {
+      "calls": 1080,
+      "p50_ms": 0.157,
+      "mean_ms": 0.1681081,
+      "p95_ms": 0.31265,
+      "below_100_us": 270,
+      "below_1_ms": 1080
+    },
+    "changed": {
+      "calls": 1080,
+      "p50_ms": 8.6639,
+      "mean_ms": 10.9650495,
+      "p95_ms": 23.359155,
+      "below_100_us": 0,
+      "below_1_ms": 0
+    }
+  },
+  "Windows i5-14600KF B repeat": {
+    "same": {
+      "calls": 9720,
+      "p50_ms": 0.1,
+      "mean_ms": 0.1277425,
+      "p95_ms": 0.27371,
+      "below_100_us": 4858,
+      "below_1_ms": 9707
+    },
+    "first_retarget": {
+      "calls": 1080,
+      "p50_ms": 0.1964,
+      "mean_ms": 0.2203898,
+      "p95_ms": 0.3675,
+      "below_100_us": 128,
+      "below_1_ms": 1078
+    },
+    "changed": {
+      "calls": 1080,
+      "p50_ms": 7.91305,
+      "mean_ms": 10.8799735,
+      "p95_ms": 24.097315,
+      "below_100_us": 0,
+      "below_1_ms": 0
+    }
+  },
+  "Windows i5-14600KF B managed": {
+    "same": {
+      "calls": 9720,
+      "p50_ms": 0.0962,
+      "mean_ms": 0.1150188,
+      "p95_ms": 0.2474,
+      "below_100_us": 5068,
+      "below_1_ms": 9720
+    },
+    "first_retarget": {
+      "calls": 1080,
+      "p50_ms": 0.1446,
+      "mean_ms": 0.16138,
+      "p95_ms": 0.301595,
+      "below_100_us": 268,
+      "below_1_ms": 1080
+    },
+    "changed": {
+      "calls": 1080,
+      "p50_ms": 9.16035,
+      "mean_ms": 11.4706603,
+      "p95_ms": 24.66031,
+      "below_100_us": 0,
+      "below_1_ms": 0
+    }
+  },
+  "Windows i5-14600KF B paced": {
+    "same": {
+      "calls": 162,
+      "p50_ms": 0.4016,
+      "mean_ms": 0.4240889,
+      "p95_ms": 0.58959,
+      "below_100_us": 0,
+      "below_1_ms": 162
+    },
+    "first_retarget": {
+      "calls": 18,
+      "p50_ms": 0.3927,
+      "mean_ms": 0.41375,
+      "p95_ms": 0.522525,
+      "below_100_us": 0,
+      "below_1_ms": 18
+    },
+    "changed": {
+      "calls": 18,
+      "p50_ms": 8.0605,
+      "mean_ms": 10.8672389,
+      "p95_ms": 22.310425,
+      "below_100_us": 0,
+      "below_1_ms": 0
+    },
+    "measured_hz": 4.9016
+  },
+  "Mac M5 paced": {
+    "same": {
+      "calls": 162,
+      "p50_ms": 0.3147915,
+      "mean_ms": 0.6969159,
+      "p95_ms": 0.8875503,
+      "below_100_us": 0,
+      "below_1_ms": 154
+    },
+    "first_retarget": {
+      "calls": 18,
+      "p50_ms": 0.4672085,
+      "mean_ms": 0.5269978,
+      "p95_ms": 1.1138482,
+      "below_100_us": 0,
+      "below_1_ms": 16
+    },
+    "changed": {
+      "calls": 18,
+      "p50_ms": 8.632875,
+      "mean_ms": 12.8871366,
+      "p95_ms": 30.4727,
+      "below_100_us": 0,
+      "below_1_ms": 0
+    },
+    "measured_hz": 4.9046
   }
 }

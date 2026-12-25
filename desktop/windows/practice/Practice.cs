@@ -3,8 +3,8 @@ using System.Drawing;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("SkyWiggle Practice")]
-[assembly: System.Reflection.AssemblyVersion("0.3.2.24")]
-[assembly: System.Reflection.AssemblyFileVersion("0.3.2.24")]
+[assembly: System.Reflection.AssemblyVersion("0.3.3.25")]
+[assembly: System.Reflection.AssemblyFileVersion("0.3.3.25")]
 [assembly: System.Reflection.AssemblyProduct("SkyWiggle Desktop")]
 
 namespace Wiggle {

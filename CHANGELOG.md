@@ -1,5 +1,11 @@
 # SkyWiggle Desktop
 
+## v0.3.3
+
+- **A faster handoff between frames.** Windows and Mac now save the image in parallel after locating the target. The next instruction can reuse visual features once every byte matches.
+- **Smarter CPU scheduling on Windows.** SkyWiggle requests high performance for its own process. Windows still chooses the cores. Explicit EcoQoS preferences stay in effect, and the system power plan stays untouched.
+- **Verified decisions.** The new desktop engines matched v0.3.2 byte for byte on all 10,800 action proposals in each paired run.
+
 ## v0.3.2
 
 - **Parallel inference.** The controller starts predicting while the engine checks every byte of the frame. A changed pixel discards the speculative result before any action is proposed.

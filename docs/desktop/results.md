@@ -1,25 +1,41 @@
 # SkyWiggle Desktop measurements
 
-## CPU latency in v0.3.2
+## CPU latency in v0.3.3
 
 The Windows and macOS apps share 250,229 packed FP32 values. The standalone checkpoint contains the unfused tensors. Its packer reproduced the desktop weights byte for byte. The packed array SHA-256 is `86030cfb29b9144d5cee55aa37f0639ae71f7c313bb336da4aa129fc2396ba37`.
 
-The [data file](performance.json) gives latency, mean time and counts below 1 ms for each workload. Each run covers 1,080 changed frames and 9,720 same-frame queries.
+The headline uses the first full native runs for Windows A and Mac. Each row covers 10,800 predictions across nine 1440 × 900 BGRA images. The [data file](performance.json) also gives mean latency and counts below 100 µs and 1 ms.
 
-| Platform | Workload | Calls | P50 | P95 |
-|---|---|---:|---:|---:|
-| macOS · Apple M5 | Frame changes | 1,080 | **4.95 ms** | 22.43 ms |
-| macOS · Apple M5 | New target on same frame | 9,720 | **0.077 ms** | 0.163 ms |
-| Windows · Core i5-14600KF | Frame changes | 1,080 | **6.68 ms** | 21.48 ms |
-| Windows · Core i5-14600KF | New target on same frame | 9,720 | **0.054 ms** | 0.291 ms |
+| Platform | Same frame, new target · P50 | P95 | Frame change · P50 | P95 |
+|---|---:|---:|---:|---:|
+| Mac · Apple M5 | **0.083 ms** | 0.173 ms | **5.22 ms** | 24.00 ms |
+| Mac · repeat | **0.092 ms** | 0.268 ms | **6.55 ms** | 30.90 ms |
+| Windows A · Core i5-14600KF | **0.066 ms** | 0.247 ms | **7.11 ms** | 22.93 ms |
+| Windows A · repeat | **0.093 ms** | 0.262 ms | **7.21 ms** | 22.52 ms |
+| Windows B · Core i5-14600KF | **0.103 ms** | 0.253 ms | **8.66 ms** | 23.36 ms |
+| Windows B · repeat | **0.100 ms** | 0.274 ms | **7.91 ms** | 24.10 ms |
 
-The headline uses the Mac release engine on the original v0.3.0 frame schedule, with a same-frame median of 77.459 µs. Rebuilding the package produced a byte-identical engine object. Repeating the same test gave medians of 82.167 µs and 5.27 ms. On Windows, 9,720 of 9,720 same-frame calls took less than one millisecond. The first Mac run recorded 9,718 of 9,720 below one millisecond.
+We discarded six warm-up rounds, then timed 120 rounds. Each round shuffles eight images and ends with a fixed ninth image. Each new frame gets a query for digit 6, followed by queries for digits 1 through 9 without changing the pixels. That gives 1,080 changed frames and 9,720 same-frame requests. Medians and P95 use inclusive linear interpolation.
 
-We also ran the identical pair of Windows DLLs on a second PC with the same i5-14600KF CPU. That system recorded medians of 0.2035 ms on the same frame and 13.89 ms on a changing frame (P95 of 0.538 ms and 51.59 ms). Each machine uses its own scheduler, memory configuration and background workload. We did not establish the cause of the difference.
+The stopwatch covers the native `sw_step` call, including misses. Capture, OCR, speech, user approval, input delivery and the visible response are outside that interval. Each engine had its own cache. Both Transformer passes ran on every call.
 
-The native driver holds nine 1440 × 900 BGRA frames in memory. Each round shuffles the first eight and ends with the same ninth frame. Each new frame gets a query for digit 6 followed by queries for digits 1 through 9. We discarded six warm-up rounds and timed 120 rounds. P95 uses inclusive linear interpolation. The CPU scheduler and clock frequencies were unconstrained. The Windows driver alternated a v0.3.1 source rebuild and the v0.3.2 release DLL in one process. Both used MSVC 14.44. The Mac driver rotated three engines, including the v0.3.1 reference, through all six possible orders. Each engine held its own cache. The controller ran twice through its shared block on every call.
+The primary runs alternate v0.3.2 and v0.3.3 in one process. The Mac repeat reverses the order. The Windows repeats alternate the release with its development build. Both PCs use the same DLL, test program and process-level high QoS request. This controls scheduling policy for the comparison. The operating system chooses the cores. Other CPU activity was present during the Windows runs.
 
-Timing covers the native policy call, including misses. Frames can share unchanged tiles. File loading, screen capture, speech, OCR, queueing, confirmation, input delivery and the visible response all fall outside this interval. Windows uses AVX2/FMA with a 96-row batch for the locator. The Apple silicon build specializes its locator convolutions with a 384-row batch.
+## Paced replay
+
+How quickly does the engine respond when requests arrive about 200 ms apart? This separate replay issued 180 calls per system at about 4.9 Hz. For each of the 18 frames, it issued one initial query and nine more on identical pixels. Some requests used a separate copy of the image. The timer excludes the gap between requests. Windows timings include the C# call into the native library. The Mac replay calls the native library directly.
+
+| Platform | Same frame, new target · P50 | P95 | Frame change · P50 | P95 |
+|---|---:|---:|---:|---:|
+| Mac · Apple M5 | **0.315 ms** | 0.888 ms | **8.63 ms** | 30.47 ms |
+| Windows A · Core i5-14600KF | **0.486 ms** | 0.746 ms | **11.02 ms** | 24.99 ms |
+| Windows B · Core i5-14600KF | **0.402 ms** | 0.590 ms | **8.06 ms** | 22.31 ms |
+
+## What the desktop runtime does
+
+For a new frame the engine locates the target, then saves the snapshot in parallel. Apple silicon uses three NEON copy tasks. Windows uses four AVX2 workers. On the next request the controller computes a proposal in parallel with an exact byte comparison. A mismatch discards that speculative result.
+
+Windows requests high QoS for the SkyWiggle process when the host has no explicit execution-speed preference. It keeps existing EcoQoS choices, processor affinity and priority class intact. High QoS can increase power use during activity.
 
 ## Desktop checks
 
@@ -27,9 +43,7 @@ We tested Windows in a noninteractive session and macOS with synthetic images, s
 
 ### Output parity
 
-For each platform we compared the complete action structure against v0.3.1 on every one of the 10,800 timed calls. Every byte matched. Separate tests covered changed pixels at partition boundaries, continuation steps, new instructions, menu targets and ambiguous keys. They compared 3,009 steps on Mac and 3,063 on Windows, including the digit suite below. Both the action and the digit checks matched on every step.
-
-We also compared against the original Windows v0.3.1 DLL built with MSVC 14.51. Floating-point fields differed on 1,139 of 3,063 steps. The selected actions and digit checks agreed on all 3,063.
+All 10,800 action structures matched the v0.3.2 reference byte for byte on each primary run. Separate tests covered changed pixels at partition boundaries, continuation steps, new instructions, menu targets and ambiguous keys. They compared 3,009 steps on Mac and 3,063 on Windows, including the digit suite below. Both the actions and the digit checks matched on every step.
 
 ### Digit previews
 
