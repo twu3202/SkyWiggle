@@ -2,28 +2,24 @@
 
 # SkyWiggle
 
-**A Skydive-style computer-use agent for Windows and Mac. A Looped Transformer runs locally on your CPU.**
+**A Skydive-style desktop agent for Windows and Mac.** SkyWiggle’s Looped Transformer picks a new target on the same frame in a median **0.23 ms** on an Apple M5 CPU and **0.26 ms** on an Intel Core i5.
+
+[Download for Windows](https://github.com/twu3202/SkyWiggle/releases/latest/download/SkyWiggle-Windows-x64.zip) · [Download for Mac](https://github.com/twu3202/SkyWiggle/releases/latest/download/SkyWiggle-macOS-arm64.zip) · [Model weights](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer) · [中文](docs/desktop/zh.md)
 
 ![SkyWiggle’s full startup UI on Windows](docs/desktop/command-bar.png)
 
-Type `open browser`, say a short command, or pick a point in a window. Press **Esc** in the bar to stop pending work and hide it. SkyWiggle accepts supported English and Chinese commands directly.
-
-[Windows](docs/desktop/windows.txt) · [macOS](docs/desktop/mac.txt) · [Model weights](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer) · [Benchmarks](docs/desktop/results.md) · [中文](docs/desktop/zh.md)
-
-**Building from source?** The current source adds checks for ambiguous digit keys, separates text across windows and verifies the caret before restoring the Mac panel. The [v0.3.0 downloads](https://github.com/twu3202/SkyWiggle/releases/tag/v0.3.0) predate these changes. [See what we tested](docs/desktop/results.md#source-checks).
+One command bar. Type “open browser”, dictate a command, or pick a spot in a window. Press **Esc** in the bar to stop pending work and hide it. Click the taskbar or Dock icon to bring it back.
 
 ## GPU-free inference
 
-**6.20 ms on Apple M5. 12.44 ms on Intel Core i5.** Those are median times to propose a target when the frame changes. When only the target changes, both CPUs take less than half a millisecond at the median.
+**Under 10 ms at the median even when the frame changes.** SkyWiggle runs its visual policy locally on the CPU. No dedicated GPU, CUDA, API key or model server required.
 
-| Platform | Frame changes · P50 | P95 | Same frame, new target · P50 | P95 |
+| CPU | Same frame, new target · P50 | P95 | Frame changes · P50 | P95 |
 |---|---:|---:|---:|---:|
-| macOS · Apple M5 | **6.20 ms** | 21.99 ms | **0.18 ms** | 0.22 ms |
-| Windows · Intel Core i5-14600KF | **12.44 ms** | 30.71 ms | **0.36 ms** | 0.74 ms |
+| macOS · Apple M5 | **0.23 ms** | 0.52 ms | **8.52 ms** | 31.02 ms |
+| Windows · Intel Core i5-14600KF | **0.26 ms** | 0.57 ms | **9.99 ms** | 28.43 ms |
 
-For the v0.3.0 packages, each platform ran 10,800 visual predictions on nine prepared frames. Timing starts with pixels in memory and ends at an action proposal. It excludes screen capture, OCR, speech, confirmation and input delivery. [Method, accuracy and limits](docs/desktop/results.md)
-
-The visual policy needs no CUDA, dedicated GPU, API key or model server. Windows uses Direct3D 11 for window capture. System graphics and optional OS speech services can still use hardware acceleration.
+We timed 10,800 visual predictions per platform on nine prepared frames, from pixels in memory to a proposed action. Capture, speech, OCR, confirmation and input delivery are separate. Windows uses Direct3D 11 for window capture. [See the measurements](docs/desktop/results.md)
 
 ## Two passes through one tiny Transformer
 
@@ -37,16 +33,16 @@ We used a 35B teacher offline during training. The desktop app runs the visual p
 
 | Project | Hardware and inference path | Reported result | What the clock covers |
 |---|---|---:|---|
-| **SkyWiggle Desktop** | **Apple M5 CPU · local visual policy** | **0.18 ms / 6.20 ms** | Median for a new target on the same image / changing frames. Nine-image native test, in-memory pixels to proposal. |
+| **SkyWiggle Desktop** | **Apple M5 CPU · local visual policy** | **0.23 ms / 8.52 ms** | Median for a new target on the same image / changing frames. Nine-image native test, in-memory pixels to proposal. |
 | [Open-Skydive](https://github.com/lancelin111/open-skydive/blob/408c2edda2af1c897cdf46df2769512d479c841c/README.md#L103-L110) | RTX 4090/5090 class · Qwen4-35B-A3B | 93.9 ms / 225.7 ms | Request to first parsed action with a visual KV hit / [a cold 540p screen](https://github.com/lancelin111/open-skydive/blob/408c2edda2af1c897cdf46df2769512d479c841c/cloud/README.md#L5-L7). Prior prefill and input dispatch excluded. |
 | [Opensky](https://github.com/saadkamal/opensky/blob/910c29d84147333782562e6d37d8ab99e618a82f/docs/latency.md#L112-L136) | M3 Max · Ollama, Qwen3-VL 2B | 1,142 ms | Warm median to validated coordinates on seven app screenshots, including server checks. 7/7 after the authors corrected a label. |
 | [Opensky](https://github.com/saadkamal/opensky/blob/910c29d84147333782562e6d37d8ab99e618a82f/docs/latency.md#L112-L136) | M3 Max · Studio, Qwen4 35B-A3B | 1,772 ms | Same seven screenshots, warm median including model checks and generation. 7/7 after correction. |
 
-Our dedicated policy can run directly on a CPU with no model server. Open-Skydive and Opensky use larger models for more varied instructions. Those projects supplied their own figures. Differences in hardware, tasks and timing boundaries rule out a direct speed ranking.
+SkyWiggle puts the visual model directly inside the desktop app. The other projects report their own results on different hardware, tasks and timing intervals.
 
 ## Try the desktop app
 
-[Download for Windows](https://github.com/twu3202/SkyWiggle/releases/latest/download/SkyWiggle-Windows-x64.zip) · [Download for Mac](https://github.com/twu3202/SkyWiggle/releases/latest/download/SkyWiggle-macOS-arm64.zip)
+[Windows guide](docs/desktop/windows.txt) · [Mac guide](docs/desktop/mac.txt) · [Checksums](https://github.com/twu3202/SkyWiggle/releases/latest/download/SHA256SUMS)
 
 The desktop builds can send **real input**. Start on an isolated test desktop and avoid sensitive or irreversible actions. The English bar accepts supported commands in English and Chinese directly. No setup menu is required.
 
@@ -67,11 +63,9 @@ Try `scroll down`, `click 6`, `click "Help"` or `type "hello"`. Check the select
 
 </details>
 
-**Voice is optional.** Dictation fills a draft. After about 700 ms of silence you can finish manually. Automatic completion waits for about 1.6 seconds of quiet. Read back names, numbers and negatives before submitting. For the shortest path, type the command.
+**Dictate or type.** Review the draft, especially names, numbers and corrections. Typing goes straight to the command bar.
 
-**What still trips it up.** The current source completed all 54 keypad simulations on the shared layout. It still missed three of 36 menu tasks. New layouts, small labels and speech corrections remain difficult. A model prediction of `done` can accompany a wrong or missing result. [Check the outcome independently](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer#how-to-verify-completion).
-
-The apps support a limited command set. Speech-to-click latency remains unverified. The Windows ZIP is unsigned. The Mac build has a local ad hoc signature and no Apple notarization. The desktop checks used isolated fixtures.
+Check the ZIP against the published checksums. The Windows build is unsigned. The Mac build is signed ad hoc and has no Apple notarization.
 
 ## Run the visual demo without desktop access
 
@@ -90,3 +84,11 @@ python3 skywiggle.py bench --paired
 The example asks the model to scroll, read the yellow number and point to its matching key. The expected sequence is four scrolls, a point at **(540, 492)**, then stop. The recorded images advance independently. The CLI uses canonical Chinese instructions internally.
 
 [Build Windows](desktop/windows/README.md) · [Build macOS](desktop/macos/README.md) · [Visual demo](examples/replay.html) · [License](LICENSE) · [Attribution](NOTICE) · [Teacher license](docs/desktop/Qwen4.LICENSE)
+
+## What’s new in [v0.3.1](https://github.com/twu3202/SkyWiggle/releases/tag/v0.3.1)
+
+- **Sharper key targeting.** Each desktop engine proposed 1,712 correct points and zero wrong points across 1,920 synthetic cases. It left 208 for manual selection, including all 84 missing keys.
+- **Two windows, two messages.** Windows keeps each text value with its intended window, even when only one is quoted.
+- **Smoother dictation on Mac.** “Click” and “six” can arrive separately. The command bar also waits for the caret check before returning after a click.
+
+[See the offline tests](docs/desktop/results.md#desktop-checks) · [Full changelog](CHANGELOG.md)

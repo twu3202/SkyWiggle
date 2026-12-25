@@ -10,11 +10,11 @@ Type `practice` and press Enter. Press Ctrl+L to select the practice window. Try
 
 The interface is in English. Supported typed commands can be English or Chinese. The microphone produces a Mandarin draft for manual review and submission. Check the final words, negatives and names before submitting. See the [English guide](Guide.txt) or [中文说明](Guide.zh-CN.txt).
 
-## Source checks
+## Working across windows
 
-The source build pairs each text value with its own clause. For example, `在《左》输入红色，然后在《右》输入「蓝色」` assigns different values to the two windows. Missing text stops the plan. Review the window names and values before confirming. For a digit without a reliable key boundary, use `scan` and select the point manually.
+SkyWiggle pairs each text value with its own clause. For example, `在《左》输入红色，然后在《右》输入「蓝色」` assigns different values to the two windows. Missing text stops the plan. Review the window names and values before confirming. For a digit without a reliable key boundary, use `scan` and select the point manually.
 
-Build the executable and `SkyVision.dll` from the same revision. The executable uses the new digit-check export. Do not mix these files with the v0.3.0 ZIP.
+Keep `SkyWiggle.exe` and `SkyVision.dll` from the same build together. The app calls the engine’s digit-check export before proposing a key.
 
 ## Build from source
 

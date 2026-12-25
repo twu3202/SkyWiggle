@@ -18,7 +18,7 @@ Both scripts pack the checked-in model weights, apply [the locator optimization]
 
 The seven test suites use synthetic images, audio packets, temporary app fixtures and simulated desktop actions. Neither script opens the app. The tests do not exercise system permission prompts, screen capture, live OCR, microphone input or event delivery.
 
-In the current source, a confirmed click is delivered before caret sampling. The panel stays hidden during the check. An unverified caret cannot authorize text entry. If you see a click receipt without a verified insertion point, inspect the application before deciding what to do next.
+The app samples the caret after delivering a confirmed click. The panel stays hidden during the check. An unverified caret cannot authorize text entry. If you see a click receipt without a verified insertion point, inspect the application before deciding what to do next.
 
 ## Runtime requirements
 

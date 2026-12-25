@@ -2,6 +2,11 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyTitle("SkyWiggle Practice")]
+[assembly: System.Reflection.AssemblyVersion("0.3.1.23")]
+[assembly: System.Reflection.AssemblyFileVersion("0.3.1.23")]
+[assembly: System.Reflection.AssemblyProduct("SkyWiggle Desktop")]
+
 namespace Wiggle {
 internal sealed class Practice : Form {
     static readonly Color Ink = Color.FromArgb(22, 41, 82);
