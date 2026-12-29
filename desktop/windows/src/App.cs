@@ -24,7 +24,7 @@ internal sealed partial class Panel {
     readonly TextBox goal;
     readonly Button[] tools;
     readonly CheckBox physical,hot,numbers;
-    readonly Model model=new Model();
+    readonly VisionCache vision=new VisionCache();
     IntPtr handle;
     bool escapeInstalled,micInstalled,closed;
     CancellationTokenSource running;
@@ -232,7 +232,7 @@ internal sealed partial class Panel {
         BindLifetime();
         view.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape||(e.Key==Key.ImeProcessed&&e.ImeProcessedKey==Key.Escape)){e.Handled=true;Park();}};
         BindBarKeys();
-        view.Closing+=(s,e)=>{closed=true;toast.Stop();Stop("Closing.");UnregisterMic();model.Dispose();};
+        view.Closing+=(s,e)=>{closed=true;toast.Stop();Stop("Closing.");UnregisterMic();vision.Dispose();};
     }
     public Window Window {get{return view;}}
     void UnregisterMic(){if(micInstalled)Win.UnregisterHotKey(handle,MIC);micInstalled=false;}
@@ -255,7 +255,7 @@ internal sealed partial class Panel {
         Scope();
     }
     void Clear(){
-        snapshot=null;boxes=null;ResetPreview();
+        vision.Clear();snapshot=null;boxes=null;ResetPreview();
         UI<Image>("Screen").Source=null;
         UI<Canvas>("Labels").Children.Clear();
         UI<Grid>("Pin").Visibility=Visibility.Collapsed;
@@ -277,7 +277,7 @@ internal sealed partial class Panel {
     void Display(Shot shot,ActionPoint action,Model.Region[] found){
         snapshot=shot;boxes=found;
         UI<Border>("Picture").Visibility=Visibility.Visible;
-        var source=BitmapSource.Create(Shot.W,Shot.H,96,96,PixelFormats.Bgra32,null,shot.Data,Shot.W*4);
+        var source=shot.Preview();
         source.Freeze();UI<Image>("Screen").Source=source;
         numbers.Visibility=found!=null&&found.Length>0?Visibility.Visible:Visibility.Collapsed;
         if(found!=null)numbers.IsChecked=true;DrawLabels();
@@ -368,7 +368,9 @@ internal sealed partial class Panel {
             if(commands!=null && commands.Length>1 && mouse)throw new Halt("The system mouse supports one step. Turn it off for multiple scrolls.");
             if(commands!=null && !act && commands.Length>1)throw new Halt("Preview one command at a time.");
             await turn.Activate();
-            flow=new Flow(token,prior,regions);
+            bool visual=!scan&&approved==null&&commands[0].Goal!=null;
+            if(!visual)vision.Clear();
+            flow=new Flow(token,prior,regions,visual?vision:null,live:true);
             video=new LiveVideo(turn,flow,token);
             bool click=!scan && commands[0].Direction==0;
             if(click && approved==null)act=false;
@@ -396,11 +398,11 @@ internal sealed partial class Panel {
                 Shot frame=null;
                 long sentAt=0;
                 var suggestion=await Task.Run(()=>{
-                    var d=approved==null?flow.Decide(cmd):null;
-                    frame=d==null?flow.Latest():d.Image;
-                    var plan=d==null?approved.Reuse(frame,cmd,mouse):d.Plan;
+                    var d=approved==null?flow.Decide(cmd):flow.Bind(approved,cmd,mouse);
+                    frame=d.Image;
+                    var plan=d.Plan;
                     turn.Check();
-                    if(d!=null)flow.Validate(d);
+                    flow.Validate(d);
                     if(act){
                         // No capture worker may race an explicitly selected physical batch.
                         if(mouse)video.StopForPhysical();
@@ -438,6 +440,7 @@ internal sealed partial class Panel {
                 Brief("Steps sent · "+turn.Sent+" · "+log.Last()+" · Check the app’s response");
             }else Status("");
             if(!act && Win.GetForegroundWindow()==t.Handle)view.Activate();
+            if(visual&&revision==id&&!closed)flow.Preserve(snapshot);
         }catch(Exception e){
             if(revision==id && !closed){
                 SafeDefaults();Clear();
@@ -485,11 +488,14 @@ internal sealed partial class Panel {
             throw new Exception("not a bar");
         using(var im=new System.Drawing.Bitmap(PathOf("checks\\frame0.png"))){
             var snap=new Shot(im,new System.Drawing.Rectangle(0,0,im.Width,im.Height),IntPtr.Zero,0);
-            var a=model.Infer(snap,Command.Read("点击6键")[0],null,null).GetAwaiter().GetResult();
+            ActionPoint a;
+            using(var model=new Model())a=model.Infer(snap,Command.Read("点击6键")[0],null,null).GetAwaiter().GetResult();
             Display(snap,a,Model.Regions(snap));
             if(Keyword.Load(PathOf("Commands.bin")).Count==0 || UI<CheckBox>("Quick").IsChecked==true)
                 throw new Exception("speech model or unsafe defaults");
+#if OPTIONAL_WGC
             if(!File.Exists(PathOf("SkyCapture.dll")))throw new Exception("capture library missing");
+#endif
             using(var flow=new Flow(CancellationToken.None)){
                 flow.Push(snap,Flow.Now);
                 flow.Hint("点击六键",.98f);
@@ -505,7 +511,7 @@ internal sealed partial class Panel {
             Stop("check");
             if(snapshot!=null || hot.IsChecked==true || manual!=null ||pending!=null)throw new Exception("stop");
         }
-        model.Dispose();
+        vision.Dispose();
     }
 }
 internal static class App {

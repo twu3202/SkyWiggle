@@ -1,11 +1,55 @@
 import Foundation
 import Vision
+import CoreML
+
+// Do not select an accelerator as a fallback. An unsupported OCR configuration
+// leaves the label unresolved. Other locally supported actions remain available.
+extension VNRecognizeTextRequest {
+    func configureCPU() throws {
+        let stages = try supportedComputeStageDevices
+        guard !stages.isEmpty else { throw Request.unsupported }
+        for (stage, choices) in stages {
+            guard let cpu = choices.first(where: { device in
+                if case .cpu = device { return true }
+                return false
+            }) else { throw Request.unsupported }
+            setComputeDevice(cpu, for:stage)
+        }
+    }
+}
 
 enum Request: Equatable {
     case digit(Int), label(String), wheel(up: Bool, left: Bool?), insert(String), pick
     static let unsupported = SurfaceError("请指定单个操作。可试试“打开网页浏览器”、“向下滚动”、“点击「帮助」”或“选点”。")
 
+    // Exact UTF-8 only. Do not retain labels, typed content or failed input.
+    private final class Recent: @unchecked Sendable {
+        private let lock = NSLock()
+        private var entries: [Data:Request] = [:]
+        func known(_ key: Data) -> Request? {
+            lock.lock(); defer { lock.unlock() }
+            return entries[key]
+        }
+        func record(_ key: Data, _ value: Request) {
+            lock.lock(); defer { lock.unlock() }
+            if entries.count >= 32 { entries.removeAll(keepingCapacity:true) }
+            entries[key] = value
+        }
+    }
+    private static let recent = Recent()
+
     static func parse(_ raw: String) throws -> Request {
+        guard raw.utf8.count <= 64 else { return try parseUncached(raw) }
+        let key = Data(raw.utf8)
+        if let result = recent.known(key) { return result }
+        let result = try parseUncached(raw)
+        switch result {
+        case .digit, .wheel: recent.record(key,result)
+        default: break
+        }
+        return result
+    }
+    private static func parseUncached(_ raw: String) throws -> Request {
         let s = raw.trimmingCharacters(in: .whitespaces)
         guard !s.isEmpty, s.utf8.count <= 300, !s.unicodeScalars.contains(where: {
             CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0)
@@ -78,17 +122,33 @@ struct Proposal {
 actor VisionPolicy {
     private let engine = sw_create()
     deinit { sw_destroy(engine) }
-    func step(_ text: String, _ raw: Data) throws -> SWAction {
+    private var published: WindowFrame.Identity?
+    private var ticket: UInt64 = 0
+    func step(_ text: String, _ frame: WindowFrame) throws -> SWAction {
         let codes = text.unicodeScalars.map(\.value)
-        guard let engine, (1...44).contains(codes.count), raw.count == 1440 * 900 * 4 else { throw Request.unsupported }
+        guard let engine, (1...44).contains(codes.count), frame.bgra.count == 1440 * 900 * 4 else {
+            published = nil
+            ticket = 0
+            throw Request.unsupported
+        }
+        let reuse = published === frame.identity && ticket != 0
         var result = SWAction()
-        let rc = raw.withUnsafeBytes { pixels in
-            codes.withUnsafeBufferPointer { goal in
-                sw_step(engine, pixels.baseAddress?.assumingMemoryBound(to:UInt8.self), pixels.count,
-                        goal.baseAddress, goal.count, &result)
+        let rc = codes.withUnsafeBufferPointer { goal in
+            if reuse { return sw_retarget(engine,ticket,goal.baseAddress,goal.count,&result) }
+            return frame.bgra.withUnsafeBytes { pixels in
+                sw_step(engine,pixels.baseAddress?.assumingMemoryBound(to:UInt8.self),pixels.count,
+                        goal.baseAddress,goal.count,&result)
             }
         }
-        guard rc == 0 else { throw SurfaceError("视觉推理失败。") }
+        guard rc == 0 else {
+            published = nil
+            ticket = 0
+            throw SurfaceError("视觉推理失败。")
+        }
+        if !reuse {
+            published = frame.identity
+            ticket = sw_snapshot(engine)
+        }
         return result
     }
     static func unique(_ candidates: [(String,Float,CGRect)], for label: String, minimum: Float = 0.70) -> CGPoint? {
@@ -107,7 +167,10 @@ actor VisionPolicy {
             request.recognitionLevel = latin ? .fast : .accurate
             request.usesLanguageCorrection = false
             request.recognitionLanguages = latin ? ["en-US"] : ["zh-Hans","en-US"]
-            do { try VNImageRequestHandler(cgImage:source, options:[:]).perform([request]) }
+            do {
+                try request.configureCPU()
+                try VNImageRequestHandler(cgImage:source, options:[:]).perform([request])
+            }
             catch { try Task.checkCancellation(); return nil }
             let candidates: [(String,Float,CGRect)] = (request.results ?? []).compactMap { observation in
                 guard let best = observation.topCandidates(1).first else { return nil }
@@ -136,7 +199,7 @@ actor VisionPolicy {
             try SurfaceAction.type(value).validate()
             return Proposal(action:.type(value),origin:"请核对正文插入位置")
         case .digit(let digit):
-            let v = try step("点击\(digit)键",frame.bgra)
+            let v = try step("点击\(digit)键",frame)
             let p = CGPoint(x:Int(v.x),y:Int(v.y))
             // Intent softmax alone cannot validate the coordinate.
             guard v.query == digit, v.intent == digit, v.probability > 0.50, v.score > 1, sw_digit_supported(engine,v.query) == 1,
@@ -144,7 +207,7 @@ actor VisionPolicy {
             return Proposal(action:.click(p),origin:"Looped Transformer · 请核对落点")
         case .wheel(let up, let left):
             let side = left == true ? "左" : "右"
-            let v = try step("在\(side)边向\(up ? "上" : "下")滚动",frame.bgra)
+            let v = try step("在\(side)边向\(up ? "上" : "下")滚动",frame)
             guard v.direction == (up ? -1 : 1), v.probability > 0.50,
                   v.x == (left == true ? 360 : 1080) else { throw Request.unsupported }
             let r = frame.contentRect

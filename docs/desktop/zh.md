@@ -1,8 +1,8 @@
 # SkyWiggle 桌面控制版
 
-连续请求下，同一画面换目标的桌面视觉推理中位数为 **66 微秒**（英特尔酷睿 i5-14600KF）和 **83 微秒**（Apple M5）。计时从内存中的像素到动作提议。[查看间隔约 200 毫秒的测试](results.md#paced-replay)。
+SkyWiggle 是一款 Skydive 风格的本地桌面助手。在已核验画面、可提前计算九条常用指令分类分数的持续流里，从解析一条新指令到通过落点检查，中位数是 **22 微秒**。每条指令独立启动任务并重新提交画面时，同图中位数为 **0.704 毫秒**，换图为 **7.047 毫秒**。测试使用 Windows 上的 i5-14600KF，按 5 Hz 回放，图像已在内存中。[查看计时范围和回读结果](results.md)。
 
-一个输入栏就能开始。支持直接输入中文或英文指令，界面固定为英文。视觉策略采用 Looped Transformer，在本地 CPU 上运行，无需独立显卡或模型服务。Windows 窗口采集仍使用 Direct3D 11。项目独立开发，交互参考 [OpenAI Skydive](https://openai.com/index/meet-skydive/)。
+只需一个输入栏，支持中文和英文指令。视觉策略在 CPU 上运行，默认无需独立显卡、模型服务器或 API 密钥。Windows 默认使用 GDI 采集窗口。
 
 ![Windows 版初始输入栏](command-bar.png)
 
@@ -21,8 +21,8 @@ Windows 解压整个便携包并打开 `SkyWiggle.exe`，输入 `practice` 打�
 
 [性能实测](results.md) · [返回首页](../../README.md)
 
-## [v0.3.3 更新](https://github.com/twu3202/SkyWiggle/releases/tag/v0.3.3)
+## 源码更新
 
-- Windows 和 Mac 都在定位完成后并行保存画面。再次请求时，只有逐字节核对一致才复用视觉特征。
-- Windows 只为 SkyWiggle 自己的进程请求高性能调度，保留已有的显式节能策略，不修改整机电源计划。
-- 两端每轮与 v0.3.2 对照 10,800 次，动作输出逐字节一致。
+- 自研 Looped Transformer 根据指令和画面证据选择一轮或两轮计算。第二轮会考虑目标名称出现的位置。
+- 两处相隔很远的画面变化可以分开更新。Windows 在同一窗口短暂复用视觉引擎，每条指令仍接收新画面，确认只能用一次。
+- [源码附带的模型](../model.md#export-the-source-checkpoint)包括五个视觉网络和控制器，共 277,847 个可学习参数。自有 INT4 千问模型用于离线蒸馏。

@@ -1,5 +1,6 @@
 // Inference-only SkyWiggle. No display, files, permissions or network APIs.
 #include "sky.h"
+#include "desktop_prompt.h"
 #include "VisualKernels.h"
 #include "weights.h"
 #include <algorithm>
@@ -240,8 +241,7 @@ void softmax(float *x, int n) {
 int argmax(const Vec &x, int n) {
   return int(std::max_element(x.begin(), x.begin() + n) - x.begin());
 }
-Vec read(const Map &image, bool guard) {
-  auto f = guard ? features<p::check>(image) : features<p::page>(image);
+Vec pageDecision(const Map& f,bool guard) {
   Vec prob = linear(f.a, guard ? p::checkAddr : p::pageAddr);
   softmax(prob.data(), int(prob.size()));
   Vec pooled(48);
@@ -252,6 +252,10 @@ Vec read(const Map &image, bool guard) {
                  guard ? p::checkOut : p::pageOut);
   softmax(v.data(), 11);
   return v;
+}
+Vec read(const Map &image, bool guard) {
+  auto f = guard ? features<p::check>(image) : features<p::page>(image);
+  return pageDecision(f,guard);
 }
 Vec norm(Vec x, const float *w, const float *b) {
   for (size_t i = 0; i < x.size(); i += 24) {
@@ -327,6 +331,22 @@ Map locator(Map x, std::index_sequence<I...>) {
   return x;
 }
 struct Tile {
+  static bool eligible(const uint8_t* pixels,int width) {
+    // A thin stroke can straddle the stride-two lattice. Recheck only
+    // marginal tiles on a shifted lattice before running the locator.
+    auto corners = [&](int phase) {
+      int count = 0;
+      for (int i = phase; i < 58 && count < 2; i += 2)
+        for (int j = phase; j < 78 && count < 2; j += 2) {
+          int u = i * width + j;
+          count += std::abs(pixels[u] - pixels[u + width * 2]) > 26 &&
+                   std::abs(pixels[u] - pixels[u + 2]) > 26;
+        }
+      return count;
+    };
+    int count = corners(0);
+    return count >= 2 || (count == 1 && corners(1) >= 2);
+  }
   Bytes pixels;
   Vec data;
   bool update(const Bytes &g, int row, int col) {
@@ -340,21 +360,7 @@ struct Tile {
       return false;
     pixels.swap(frame);
     data.clear();
-    // A thin stroke can straddle the stride-two lattice. Recheck only
-    // marginal tiles on a shifted lattice before running the locator.
-    auto corners = [&](int phase) {
-      int count = 0;
-      for (int i = 20 + phase; i < 78 && count < 2; i += 2)
-        for (int j = 20 + phase; j < 98 && count < 2; j += 2) {
-          int u = i * 120 + j;
-          count += std::abs(pixels[u] - pixels[u + 240]) > 26 &&
-                   std::abs(pixels[u] - pixels[u + 2]) > 26;
-        }
-      return count;
-    };
-    int count = corners(0);
-    if (count == 0 || (count == 1 && corners(1) < 2))
-      return false;
+    if (!eligible(pixels.data() + 20 * 120 + 20,120)) return false;
     Map patch{100, 120, Vec(12000)};
     for (int i = 0; i < 12000; i++)
       patch.a[i] = pixels[i] / 255.f;
@@ -402,11 +408,24 @@ Vec glyphScores(const Bytes &gray, int pos) {
   for (float &v : logits) v = v - mx - normalizer;
   return logits;
 }
+#include "desktop_sparse.inc"
+#include "desktop_damage.inc"
+#ifdef SW_DESKTOP_DEPTH
+#include "loop_core.inc"
+#endif
 struct Engine {
+  local_pixels::Evidence local;
+  local_pixels::EmptyArea empty;
+  local_pixels::TileChanges changes;
   VisualTeam team;
   std::array<Tile, 270> tiles;
   Bytes previous, cache, raw;
   bool rawValid = false;
+  uint64_t ticket = 0;
+  PromptMemory prompts;
+#ifdef SW_REPORT_DEPTH
+  unsigned lastDepth = 0;
+#endif
   Vec numbers;
   float absence = 0;
   std::array<int, 10> digitPosition{};
@@ -416,6 +435,18 @@ struct Engine {
   float strength = 0;
   int history[6] = {}, tokens[44] = {};
   bool started = false;
+  void invalidate() {
+    ticket = 0;
+    ready = 0;
+    started = rawValid = local.ready = local.layout.ready = false;
+    cacheID = -1;
+    previousMatchesCache = false;
+    changes.pending.fill(true);
+    for (auto& tile : tiles) {
+      tile.pixels.clear();
+      tile.data.clear();
+    }
+  }
   void locate(const Bytes &g, int q, SWAction &out) {
     // Layout and glyph candidates are shared across all digit queries.
     // Only the green plane enters this locator. The page reader below uses RGB.
@@ -437,7 +468,8 @@ struct Engine {
     std::array<int, 270> updated{};
     team.parallel(270, [&](int i) {
       int row = i / 18, col = i % 18;
-      updated[i] = tiles[i].update(g, row, col);
+      if (changes.pending[i] || tiles[i].pixels.empty())
+        updated[i] = tiles[i].update(g, row, col);
       auto &data = tiles[i].data;
       if (data.empty())
         return;
@@ -447,6 +479,7 @@ struct Engine {
             (q < 10 ? *std::max_element(a, a + 10) : a[q]) - a[22];
       }
     });
+    changes.reset();
     out.tiles = std::accumulate(updated.begin(), updated.end(), 0);
     if (q < 10) {
       Map small{56, 90, Vec(56 * 90 * 2)};
@@ -460,11 +493,7 @@ struct Engine {
           small.a[2 * (i * 90 + j)] = d;
           small.a[2 * (i * 90 + j) + 1] = d > 0.55f;
         }
-      auto l = features<p::layout>(std::move(small));
-      auto prior = resize(linear(l.a, p::layoutOut), l.h, l.w, 56, 90);
-      for (float &v : prior)
-        v = std::clamp(v, -6.f, 6.f);
-      prior = resize(prior, 56, 90, R, S);
+      const auto& prior = local.layout.get(std::move(small));
       for (int i = 0; i < N; i++)
         score[i] += 2.2f * prior[i];
       auto peaks = peakIndices<R, S>(score);
@@ -473,8 +502,10 @@ struct Engine {
           peaks.begin(), peaks.begin() + n, peaks.end(), [&](int a, int b) {
             return score[a] > score[b] || (score[a] == score[b] && a < b);
           });
+      empty.mark(peaks,n);
+      local.align(peaks,n);
       std::vector<Vec> evidence(n);
-      team.parallel(n, [&](int i) { evidence[i] = glyphScores(g, peaks[i]); });
+      team.parallel(n, [&](int i) { evidence[i] = local.glyph[i].get(g,peaks[i]); });
       Vec logits(n);
       for (int digit = 0; digit < 10; digit++) {
         for (int i = 0; i < n; i++)
@@ -496,23 +527,71 @@ struct Engine {
     out.y = position / S * 4;
     out.score = strength;
   }
-  Vec controller(int delta) const {
+  Vec controller(int delta, const int *preview = nullptr, unsigned *depth = nullptr) {
+#ifdef SW_DESKTOP_DEPTH
+    const int* ids=preview ? preview : tokens;
+    loop_core::Decision evidence{};
+    auto result=loop_core::predict(loop_core::SW_DESKTOP_DEPTH, prompts, ids,
+                                   preview ? nullptr : history, delta, absence, evidence);
+#ifdef SW_REPORT_DEPTH
+    if (depth) *depth = evidence.depth;
+    if (!preview) lastDepth = evidence.depth;
+#endif
+    return result;
+#else
     Vec state(72);
     for (int i = 0; i < 6; i++)
-      std::copy_n(p::prev + history[i] * 8, 8, state.data() + i * 8);
+      std::copy_n(p::prev + (preview ? 0 : history[i]) * 8, 8, state.data() + i * 8);
     state[70] = std::min(1.f, delta * .01f);
     state[71] = absence;
     Vec z = linear(linear(state, p::context1, true), p::context2);
+    const int *ids = preview ? preview : tokens;
     z.resize(45 * 24);
     for (int i = 0; i < 44; i++)
       for (int j = 0; j < 24; j++)
-        z[24 + i * 24 + j] = p::chars[tokens[i] * 24 + j] + p::pos[i * 24 + j];
-    block(z, false);
+        z[24 + i * 24 + j] = p::chars[ids[i] * 24 + j] + p::pos[i * 24 + j];
+    prompts.first(z, ids, [&] { block(z, false); });
     block(z, true);
     Vec logits =
         linear(linear(norm(z, p::n3w, p::n3b), p::head1, true), p::head2);
     softmax(logits.data(), 30);
     return logits;
+#endif
+  }
+  // Only for sw_retarget on the current engine-owned snapshot. The
+  // controller inputs are fixed by this ticket, the reset history and
+  // the exact 44 token IDs. The locator and guard still run per request.
+  struct Prepared {
+    int ids[44];
+    Vec probabilities;
+#ifdef SW_REPORT_DEPTH
+    unsigned depth = 0;
+#endif
+  };
+  std::array<Prepared, 16> prepared;
+  size_t ready = 0;
+  Vec retargetScores() {
+    for (size_t i = 0; i < ready; ++i)
+      if (!std::memcmp(tokens, prepared[i].ids, sizeof(tokens))) {
+#ifdef SW_REPORT_DEPTH
+        lastDepth = prepared[i].depth;
+#endif
+        return prepared[i].probabilities;
+      }
+    return controller(0);
+  }
+  bool prepareOne() {
+    const int *next = prompts.take();
+    if (!next || ready == prepared.size()) return false;
+    auto& row = prepared[ready];
+    std::copy_n(next, 44, row.ids);
+#ifdef SW_REPORT_DEPTH
+    row.probabilities = controller(0, row.ids, &row.depth);
+#else
+    row.probabilities = controller(0, row.ids);
+#endif
+    ++ready;
+    return true;
   }
   void step(const uint8_t *pixels, const uint32_t *goal, size_t length,
             SWAction &out) {
@@ -524,74 +603,96 @@ struct Engine {
     }
     int delta = 0;
     // Exact bytes, no hash collisions. A new goal resets history and delta.
-    // Always run the controller, including on repeated frames.
+    // Never reuse an action, a coordinate or a safety decision.
     Vec logits;
     // Reuse only on exact equality. No action or history update occurs until
     // comparison completes. A changed frame always computes fresh logits.
-    const bool changed = !rawValid ||
-        !matchesWhile<W * H * 4>(team, raw, pixels, [&] { logits = controller(0); });
+    // Only sw_retarget may omit pixels, after matching the snapshot ticket.
+    // A separate buffer (including a recycled address) still needs a full check.
+    bool changed = false;
+    local_pixels::DirtyFrame areas;
+    if (!pixels)
+      logits = retargetScores();
+    else if (!rawValid) {
+      changed = true;
+      areas.full();
+    } else {
+      changed = areas.scan<4>(raw,pixels,[&](auto all){team.together(all);},
+                            [&]{ logits = controller(0); });
+    }
     if (changed) {
       rawValid = false;
-      Bytes g(W * H);
-      Map frame{100, 160, Vec(100 * 160 * 3)};
+      changes.note(areas);
+      bool carry = false;
+      Bytes g;
+      Map frame{};
+      if (areas.small() && local.ready && previous.size()==size_t(W*H)) {
+        frame = local.input;
+        g.swap(previous);
+        bool recolored = areas.apply(pixels,g,frame,!goal,delta);
+        carry = previousMatchesCache && (!recolored || empty.reuse(areas,tiles,g,cache,cacheID));
+      } else {
+        g.resize(W * H);
+        frame=Map{100, 160, Vec(100 * 160 * 3)};
 #if defined(_MSC_VER) && defined(__AVX2__)
-      if (goal || previous.empty()) {
-        // Gather green bytes from 32 BGRA pixels, reordering the 128-bit lanes.
-        static_assert(H * W % 32 == 0);
-        const auto mask = _mm256_set1_epi32(255);
-        const auto order = _mm256_setr_epi32(0,4,1,5,2,6,3,7);
-        for (int i = 0; i < H * W; i += 32) {
-          auto green = [&](int off) {
-            auto v = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(pixels + 4 * (i + off)));
-            return _mm256_and_si256(_mm256_srli_epi32(v,8),mask);
-          };
-          auto lo = _mm256_packus_epi32(green(0),green(8));
-          auto hi = _mm256_packus_epi32(green(16),green(24));
-          auto bytes = _mm256_permutevar8x32_epi32(_mm256_packus_epi16(lo,hi),order);
-          _mm256_storeu_si256(reinterpret_cast<__m256i*>(g.data() + i),bytes);
-        }
-      } else
-#endif
-      for (int i = 0; i < H * W; i++) {
-        g[i] = pixels[4 * i + 1];
-        if (!goal && !previous.empty())
-          delta += std::abs(g[i] - previous[i]) >= 36;
-      }
-      for (int i = 0; i < 100; i++)
-        for (int j = 0; j < 160; j++) {
-          int sums[3] = {};
-#if defined(_MSC_VER) && defined(__AVX2__)
-          // Accumulate 8 contiguous BGRA pixels plus the ninth column per row.
-          // Lanes fit in uint16_t, including the vertical sum (18 * 255).
-          __m256i acc{};
-          const uint8_t *b = pixels + (i * 9 * W + j * 9) * 4;
-          for (int y = 0; y < 9; ++y) {
-            auto row = b + y * W * 4;
-            auto pix = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(row));
-            auto zero = _mm256_setzero_si256();
-            auto pair = _mm256_add_epi16(_mm256_unpacklo_epi8(pix,zero),
-                                         _mm256_unpackhi_epi8(pix,zero));
-            acc = _mm256_add_epi16(acc, pair);
-            for (int c = 0; c < 3; ++c) sums[c] += row[32+2-c];
+        if (goal || previous.empty()) {
+          // Gather green bytes from 32 BGRA pixels, reordering the 128-bit lanes.
+          static_assert(H * W % 32 == 0);
+          const auto mask = _mm256_set1_epi32(255);
+          const auto order = _mm256_setr_epi32(0,4,1,5,2,6,3,7);
+          for (int i = 0; i < H * W; i += 32) {
+            auto green = [&](int off) {
+              auto v = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(pixels + 4 * (i + off)));
+              return _mm256_and_si256(_mm256_srli_epi32(v,8),mask);
+            };
+            auto lo = _mm256_packus_epi32(green(0),green(8));
+            auto hi = _mm256_packus_epi32(green(16),green(24));
+            auto bytes = _mm256_permutevar8x32_epi32(_mm256_packus_epi16(lo,hi),order);
+            _mm256_storeu_si256(reinterpret_cast<__m256i*>(g.data() + i),bytes);
           }
-          auto four = _mm_add_epi16(_mm256_castsi256_si128(acc), _mm256_extracti128_si256(acc,1));
-          auto eight = _mm_add_epi16(four, _mm_srli_si128(four,8));
-          sums[0] += _mm_extract_epi16(eight,2);
-          sums[1] += _mm_extract_epi16(eight,1);
-          sums[2] += _mm_extract_epi16(eight,0);
-#else
-          for (int y = 0; y < 9; y++)
-            for (int x = 0; x < 9; x++) {
-              auto b = pixels + ((i * 9 + y) * W + j * 9 + x) * 4;
-              for (int c = 0; c < 3; c++)
-                sums[c] += b[2 - c];
-            }
+        } else
 #endif
-          for (int c = 0; c < 3; c++)
-            frame.a[(i * 160 + j) * 3 + c] = ((sums[c] + 40) / 81) / 255.f;
+        for (int i = 0; i < H * W; i++) {
+          g[i] = pixels[4 * i + 1];
+          if (!goal && !previous.empty())
+            delta += std::abs(g[i] - previous[i]) >= 36;
         }
+        for (int i = 0; i < 100; i++)
+          for (int j = 0; j < 160; j++) {
+            int sums[3] = {};
+#if defined(_MSC_VER) && defined(__AVX2__)
+            // Accumulate 8 contiguous BGRA pixels plus the ninth column per row.
+            // Lanes fit in uint16_t, including the vertical sum (18 * 255).
+            __m256i acc{};
+            const uint8_t *b = pixels + (i * 9 * W + j * 9) * 4;
+            for (int y = 0; y < 9; ++y) {
+              auto row = b + y * W * 4;
+              auto pix = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(row));
+              auto zero = _mm256_setzero_si256();
+              auto pair = _mm256_add_epi16(_mm256_unpacklo_epi8(pix,zero),
+                                           _mm256_unpackhi_epi8(pix,zero));
+              acc = _mm256_add_epi16(acc, pair);
+              for (int c = 0; c < 3; ++c) sums[c] += row[32+2-c];
+            }
+            auto four = _mm_add_epi16(_mm256_castsi256_si128(acc), _mm256_extracti128_si256(acc,1));
+            auto eight = _mm_add_epi16(four, _mm_srli_si128(four,8));
+            sums[0] += _mm_extract_epi16(eight,2);
+            sums[1] += _mm_extract_epi16(eight,1);
+            sums[2] += _mm_extract_epi16(eight,0);
+#else
+            for (int y = 0; y < 9; y++)
+              for (int x = 0; x < 9; x++) {
+                auto b = pixels + ((i * 9 + y) * W + j * 9 + x) * 4;
+                for (int c = 0; c < 3; c++)
+                  sums[c] += b[2 - c];
+              }
+#endif
+            for (int c = 0; c < 3; c++)
+              frame.a[(i * 160 + j) * 3 + c] = ((sums[c] + 40) / 81) / 255.f;
+          }
+      }
       Vec heads[2];
-      team.together([&](size_t i) { if (i < 2) heads[i] = read(frame, i != 0); });
+      local.compute(frame,heads,[&](auto run){team.together(run);});
       Vec prediction = std::move(heads[0]);
       float absent = prediction[10] == 1.f
                          ? 1.f
@@ -599,7 +700,7 @@ struct Engine {
 
       // locate() receives only previous. Its equality proof expires on every
       // replacement, including changes that did not run the locator.
-      previousMatchesCache = false;
+      previousMatchesCache = carry;
       previous.swap(g);
       numbers.swap(prediction);
       absence = absent;
@@ -621,7 +722,11 @@ struct Engine {
       out.x = (action % 2 ? 3 : 1) * W / 4;
       out.y = H / 2;
     }
-    if (changed) {
+    if (changed && areas.small()) {
+      // Non-updated bytes were compared by the dispatching CPU team.
+      areas.publish(raw,pixels);
+      rawValid = true;
+    } else if (changed) {
       // Capture the next comparison snapshot after the locator has finished
       // walking its tile buffers. Never reuse a partially updated snapshot.
       constexpr size_t size = W * H * 4;
@@ -642,6 +747,7 @@ struct Engine {
   }
 };
 } // namespace
+#include "desktop_snapshot.inc"
 extern "C" void *sw_create() {
   try {
     return new Engine();
@@ -652,17 +758,25 @@ extern "C" void *sw_create() {
 extern "C" void sw_destroy(void *ptr) { delete static_cast<Engine *>(ptr); }
 extern "C" int sw_step(void *ptr, const uint8_t *pixels, size_t bytes,
                        const uint32_t *goal, size_t length, SWAction *out) {
-  if (!ptr || !pixels || !out || bytes != size_t(W * H * 4) || length > 44 ||
-      (goal != nullptr) != (length > 0))
-    return -1;
+  if (!ptr) return -1;
   auto engine = static_cast<Engine *>(ptr);
+  if (!pixels || !out || bytes != size_t(W * H * 4) || length > 44 ||
+      (goal != nullptr) != (length > 0)) {
+    engine->invalidate();
+    return -1;
+  }
   if (!goal && !engine->started)
     return -2;
   *out = {};
+  engine->ticket = 0;
+  engine->ready = 0;
   try {
     engine->step(pixels, goal, length, *out);
+    engine->ticket = nextSnapshotTicket();
+    engine->prompts.beginFrame();
     return 0;
   } catch (...) {
+    engine->invalidate();
     return -3;
   }
 }

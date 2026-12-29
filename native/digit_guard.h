@@ -35,6 +35,14 @@ bool cellAxis(const Bytes &g, int x, int y, bool horizontal) {
 extern "C" int sw_digit_supported(const void *ptr, int32_t query) {
   if (!ptr || query < 0 || query >= 10) return 0;
   const auto &e = *static_cast<const Engine *>(ptr);
+  if (!e.rawValid || !e.ticket) return 0;
+  // A scroll or stop on a new image can leave old digit evidence resident.
+  // Only consult evidence still valid for the current observation.
+#ifdef __APPLE__
+  if (!e.locatorCurrent) return 0;
+#else
+  if (!e.previousMatchesCache) return 0;
+#endif
   if (e.cacheID < 0 || e.cacheID >= 10 || e.digitStrength[query] <= 1.f)
     return 0;
   int different = 0;

@@ -46,7 +46,7 @@ internal sealed partial class Panel {
             CheckUI(plan.Count==1&&plan[0].Role=="edit"&&plan[0].Literal=="hello","typed task");
             Console.WriteLine("PASS compact English UI, draft lock and bilingual command routing");
         }finally{
-            p.toast.Stop();p.model.Dispose();
+            p.toast.Stop();p.vision.Dispose();
         }
     }
 }

@@ -81,6 +81,10 @@ struct SurfaceLayer {
 }
 
 struct WindowFrame {
+    // Copies share one immutable capture. Every new capture, including
+    // a reused pixel allocation, receives a different identity.
+    final class Identity: Sendable {}
+    let identity = Identity()
     let target: WindowTarget
     let image: CGImage
     let bgra: Data

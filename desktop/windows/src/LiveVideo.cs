@@ -12,7 +12,7 @@ internal sealed class LiveVideo : IDisposable {
     readonly Thread pump;
     volatile bool stop;
     volatile string backend="starting";
-    public int Refreshes;
+    public int Refreshes=0;
     public string Backend{get{return backend;}}
     public LiveVideo(Turn target,Flow output,CancellationToken cancellation){
         turn=target;flow=output;token=cancellation;
@@ -25,6 +25,7 @@ internal sealed class LiveVideo : IDisposable {
     void Run(){
         try{
             turn.VideoCheck();
+#if OPTIONAL_WGC
             try{
                 using(var video=new WindowVideo(turn.T,turn.Bounds)){
                     long last=Flow.Now,previous=0;
@@ -37,7 +38,7 @@ internal sealed class LiveVideo : IDisposable {
                             long stamp=(long)(video.FrameTime100ns*(Stopwatch.Frequency/10000000.0));
                             last=Flow.Now;
                             Halt.Unless(stamp>0&&Math.Abs(last-stamp)<Stopwatch.Frequency,"视频时钟无效。");
-                            if(stamp<=previous)continue;
+                            if(stamp<previous)continue;
                             previous=stamp;
                             // WGC can report a predicted composition time. Never date
                             // a frame later than its actual delivery to the worker.
@@ -57,6 +58,7 @@ internal sealed class LiveVideo : IDisposable {
                 if(backend=="WGC")throw new Halt("视频源中断，已停止。");
             }
             if(!Running)return;
+#endif
             backend="GDI";
             while(Running){
                 var stamp=Flow.Now;
@@ -69,6 +71,10 @@ internal sealed class LiveVideo : IDisposable {
     public void StopForPhysical(){
         stop=true;Halt.Unless(pump.Join(500),"采集尚未停止，已取消鼠标操作。");
     }
-    public void Dispose(){stop=true;pump.Join(500);}
+    public void Dispose(){
+        stop=true;
+        // Run releases the active-capture lock. Never release it on timeout.
+        if(!pump.Join(500))flow.Fail(new Halt("The previous capture is still stopping."));
+    }
 }
 }

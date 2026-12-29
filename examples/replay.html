@@ -16,7 +16,7 @@ button{cursor:pointer;border:none;border-radius:10px;padding:13px 10px;backgroun
 footer{padding:12px 4px 0}footer button{padding:8px 15px;background:#ebf0fb}#next{background:#dcff4d}p{color:#52617b}aside p{font-size:14px;margin:14px 8px 4px}a{color:#244aec}
 @media(max-width:810px){body{padding:14px}main{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr}aside p{grid-column:1/-1}button{font-size:14px;padding:9px 6px}code{font-size:11px}}
 </style>
-<header><strong>SkyWiggle</strong><small>CPU / APPLE M5</small></header>
+<header><strong>SkyWiggle</strong><small>CPU / WINDOWS X64</small></header>
 <h1>Find the yellow number.<br>Press its key.</h1>
 <p>在右边向下滚动找到黄色编号后按另一边的对应数字</p>
 <main>
@@ -28,7 +28,7 @@ footer{padding:12px 4px 0}footer button{padding:8px 15px;background:#ebf0fb}#nex
 </main>
 <p>A recorded run on six synthetic screens. The marker shows model output. Step with ← and →. Open <a href="trace.json">the trace</a> or run <code>python3 skywiggle.py demo</code> to repeat inference.</p>
 <script>
-const trace=[{"frame":0,"op":"wheel","direction":1,"xy":[1080,450],"intent":25,"number":10,"p":0.9997003078460693,"delta":0},{"frame":1,"op":"wheel","direction":1,"xy":[1080,450],"intent":25,"number":10,"p":0.9998393058776855,"delta":4396},{"frame":2,"op":"wheel","direction":1,"xy":[1080,450],"intent":25,"number":10,"p":0.999890923500061,"delta":4709},{"frame":3,"op":"wheel","direction":1,"xy":[1080,450],"intent":25,"number":10,"p":0.9999393224716187,"delta":4526},{"frame":4,"op":"point","query":6,"xy":[540,492],"strength":7.153,"tiles":71,"intent":29,"number":6,"p":0.9999598264694214,"delta":44265},{"frame":5,"op":"done","intent":23,"number":6,"p":0.9999237060546875,"delta":588}];
+const trace=[{"frame":0,"op":"wheel","direction":1,"xy":[1080,450],"intent":25,"number":10,"p":0.9992293119430542,"delta":0,"passes":1},{"frame":1,"op":"wheel","direction":1,"xy":[1080,450],"intent":25,"number":10,"p":0.9983225464820862,"delta":4396,"passes":1},{"frame":2,"op":"wheel","direction":1,"xy":[1080,450],"intent":25,"number":10,"p":0.9999582767486572,"delta":4709,"passes":1},{"frame":3,"op":"wheel","direction":1,"xy":[1080,450],"intent":25,"number":10,"p":0.9999667406082153,"delta":4526,"passes":1},{"frame":4,"op":"point","query":6,"xy":[540,492],"strength":7.153,"tiles":74,"intent":29,"number":6,"p":0.9999996423721313,"delta":44265,"passes":1},{"frame":5,"op":"done","intent":23,"number":6,"p":0.9999558925628662,"delta":588,"passes":1}];
 const get=id=>document.getElementById(id);
 let step=0;
 function show(i){

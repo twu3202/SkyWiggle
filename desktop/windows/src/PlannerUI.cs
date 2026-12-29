@@ -139,7 +139,7 @@ internal sealed partial class Panel {
         AuthorizedInput(baseline);
         await turn.Activate();
         DesktopActions.VerifyTitle(t);
-        using(var flow=new Flow(token))
+        using(var flow=new Flow(token,live:true))
         using(var video=new LiveVideo(turn,flow,token)){
             var head=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             using(var lane=new Clauses(token,s=>head.TrySetResult(s),flow.Hint)){

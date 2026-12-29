@@ -4,7 +4,7 @@ SkyWiggle Desktop · Windows x64
 Try the practice window on an isolated desktop first. SkyWiggle reads the selected window and can send real clicks, scrolling and keystrokes. Avoid payment, deletion, permission prompts, sensitive text and sending messages. Stopping cannot undo actions already sent.
 
 Start
-Use an x64 PC with AVX2 and FMA, .NET Framework 4.8 and the VC++ x64 runtime. The app is unsigned. Check SkyWiggle-Windows-x64.zip against SHA256SUMS. Quit SkyWiggle, extract the entire ZIP to a fresh folder and open SkyWiggle.exe there. Keep the files together.
+Use an x64 PC with AVX2, FMA and F16C, .NET Framework 4.8 and the VC++ x64 runtime. The app is unsigned. Check SkyWiggle-Windows-x64.zip against SHA256SUMS. Quit SkyWiggle, extract the entire ZIP to a fresh folder and open SkyWiggle.exe there. Keep the files together.
 
 Interface and controls
 The interface is in English. You can type supported English or Chinese commands. Dictation supports Mandarin only.

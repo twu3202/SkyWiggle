@@ -27,7 +27,14 @@ internal static class EnglishCommand {
 
     // null is a veto. Pass through non-English commands for existing checks.
     public static string Canonical(string raw){
-        if(raw==null||raw.Length>140||StopWords.IsMatch(raw))return null;
+        if(raw==null||raw.Length>140)return null;
+        // The English aliases and vetoes require letters. A compact CJK or
+        // numeric command cannot match them and has no whitespace to trim.
+        bool compact=true;
+        foreach(char ch in raw)
+            if((ch<'0'||ch>'9') && (ch<'\u4e00'||ch>'\u9fff')){compact=false;break;}
+        if(compact)return raw;
+        if(StopWords.IsMatch(raw))return null;
         string text=raw.Trim(' ');
         var m=Action.Match(text);
         if(!m.Success){

@@ -28,15 +28,30 @@ internal sealed class Preview {
     readonly int direction;
     readonly bool mouse;
     readonly string method;
+    int consumed;
+    ActionPoint permit;
+    Shot observation;
     public ActionPoint Reuse(Shot current,Command cmd,bool physical){
+        Halt.Unless(Interlocked.CompareExchange(ref consumed,1,0)==0,"The preview has already been used.");
         Halt.Unless(cmd.Text==command && cmd.Direction==direction && physical==mouse &&
-            age.ElapsedMilliseconds<30000 && frame.Identical(current),
+            age.ElapsedMilliseconds<30000 && current.Acquisition>frame.Acquisition && frame.Identical(current),
             "预览过期或画面已变，请重新预览。");
-        return new ActionPoint{At=point,Direction=direction,Method=method};
+        observation=current;
+        permit=new ActionPoint{At=point,Direction=direction,Method=method};
+        return permit;
     }
     readonly Stopwatch age=Stopwatch.StartNew();
     public Preview(Shot f,Command c,ActionPoint a,bool physical){
         frame=f;method=a.Method;command=c.Text;point=a.At;direction=a.Direction;mouse=physical;
+    }
+    // Checking the preview for display and consuming the bound approval are
+    // distinct. Only the exact proposal returned by Reuse can reach dispatch.
+    public static void Consume(Preview seen,Shot frame,Command c,ActionPoint a,bool physical){
+        Validate(seen,frame,c,a,physical);
+        if(seen==null)return; // an unconfirmed scroll has its own flow guard
+        Halt.Unless(ReferenceEquals(frame,seen.observation)&&ReferenceEquals(a,seen.permit)&&
+                    Interlocked.CompareExchange(ref seen.consumed,2,1)==1,
+                    "This approval is stale or already used.");
     }
     public static void Validate(Preview seen,Shot frame,Command c,ActionPoint a,bool physical){
         Halt.Unless(c.Direction==a.Direction,"动作与预览不匹配。");
@@ -106,10 +121,11 @@ internal sealed class Turn {
         Check();
         return img;
     }
-    public void Execute(Shot img, ActionPoint a,Command command,Preview seen,Action commit=null){
+    public void Execute(Shot img, ActionPoint a,Command command,Preview seen,Action commit){
         Check();
         Halt.Unless(!InFlight && (!physical || Sent==0),"系统鼠标一次仅允许一步。");
-        Preview.Validate(seen,img,command,a,physical);
+        Halt.Unless(commit!=null,"A live flow is required.");
+        Preview.Consume(seen,img,command,a,physical);
         Halt.Unless(started && img.Window==T.Handle && img.Owner==T.PID && img.Source==bounds,"目标窗口不匹配。");
         var p=img.ToDesktop(a.At);
         Halt.Unless(p.X>bounds.Left+3 && p.X<bounds.Right-4 && p.Y>bounds.Top+3 && p.Y<bounds.Bottom-4,"目标位于边缘，已停止。");
@@ -121,7 +137,7 @@ internal sealed class Turn {
         }
         Win.Dispatch(T,p,a.Direction,physical,delegate{
             Check();Win.CheckClear(T,bounds);Win.CheckPoint(T,p);
-            if(commit!=null)commit();
+            commit();
             inFlight=true;
             if(token.IsCancellationRequested){inFlight=false;token.ThrowIfCancellationRequested();}
         },route);
