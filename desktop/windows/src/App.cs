@@ -370,7 +370,7 @@ internal sealed partial class Panel {
             await turn.Activate();
             bool visual=!scan&&approved==null&&commands[0].Goal!=null;
             if(!visual)vision.Clear();
-            flow=new Flow(token,prior,regions,visual?vision:null);
+            flow=new Flow(token,prior,regions,visual?vision:null,live:true);
             video=new LiveVideo(turn,flow,token);
             bool click=!scan && commands[0].Direction==0;
             if(click && approved==null)act=false;

@@ -8,7 +8,7 @@ All desktop measurements below used an Intel Core i5-14600KF on Windows in a non
 
 ## Separate commands at 5 Hz
 
-The [separate-turn replay](../../desktop/windows/tests/SeparateTurnsTests.cs) creates a new task, cancellation token and inference worker for every command, as the Windows command bar does. It starts the clock immediately before parsing, publishes an independently acquired buffer and stops when the point passes validation. It includes the cache lookup and full pixel resubmission. The previous draft must be rejected. It does not drive the UI.
+The [separate-turn replay](../../desktop/windows/tests/SeparateTurnsTests.cs) creates a new task, cancellation token and inference worker for every command, as the Windows command bar does. It starts the clock immediately before parsing, publishes an independently acquired buffer and stops when the point passes validation. It includes the cache lookup and full pixel resubmission. Each synthetic frame was decoded before the timed interval. Real window capture rejects frames from before the live turn. The previous draft must be rejected. It does not drive the UI.
 
 | Observation | Requests | Median | P95 | Mean |
 |---|---:|---:|---:|---:|
@@ -18,7 +18,7 @@ The [separate-turn replay](../../desktop/windows/tests/SeparateTurnsTests.cs) cr
 
 ## Running stream at 5 Hz
 
-The [paced replay](../../desktop/windows/tests/PacedPolicyTests.cs) keeps one stream alive. The clock includes parsing, choosing the target and validating the proposal. A new image is published before the first request of each ten-command group. The other nine requests reuse the verified image. Periodic equal-buffer publications are checked before the timed request and are not included in this interval.
+The [paced replay](../../desktop/windows/tests/PacedPolicyTests.cs) keeps one stream alive. The clock includes parsing, choosing the target and validating the proposal. A new image is published before the first request of each ten-command group. The other nine requests reuse the verified image. Periodic equal-buffer publications are checked before the timed request and are excluded. Warm-up covers all nine digit prompts. While the stream is idle it can prepare class probabilities for recent prompts on this exact snapshot. A hit still requires a location and a guard check. We did not count hits. This timing combines reuse, scheduling and inference, so it cannot isolate the gain from the exit gate.
 
 | Observation | Requests | Median | P95 | Mean |
 |---|---:|---:|---:|---:|
@@ -44,11 +44,25 @@ The [synthetic differential test](../../native/desktop_patch_test.cpp) exercised
 
 A second interleaved test fed 720 prepared buffers per engine. Each cycle changed the page, added a caret, changed two remote patches, repeated the current frame, changed four corners and painted a status area. Both builds returned the expected guarded digit for all 720 queries. The median including the digit check was **2.695 ms**. Disjoint updates benefit most. A page-wide change can still require full work.
 
+## Next-intent accuracy
+
+The PR's 17,807 labels are synthetic development states. Each supplies the expected action history and screen features. The original checkpoint matched 7,905 labels. With the new readouts, always taking two passes matched 13,687. Adaptive inference matched 13,688 with 4,222 early exits. The readouts and input features changed too, so the gain over the previous checkpoint cannot be attributed to the gate alone.
+
+After freezing the weights we generated 1,800 additional instructions with 2,700 states. The adaptive and always-two-pass readouts each matched 2,048 states. Adaptive inference took the first exit 701 times. These are policy proposals. A correct prediction does not establish that input was delivered.
+
+| Synthetic diagnostic | Original | Adaptive |
+|---|---:|---:|
+| Both orders of a target pair correct | 0/300 | 158/300 |
+| Wrong action proposed on an order swap | 43/600 | 138/600 |
+| Correct stop on English hold requests | 128/150 | 119/150 |
+
+On the order swaps, the new policy abstained less often, so both correct and incorrect proposals increased. The host must check the requested target and handle stop and confirmation independently. See the [full breakdown](performance.json) for counts by language and task.
+
 ## Accuracy and reproduction
 
 - The existing digit test yielded 1,705 correct localizations and 215 manual fallbacks across 1,920 requests, including 84 absent controls. No wrong target passed the guard. Profile results are in [performance.json](performance.json).
-- The standalone synthetic policy completed 54/54 two-pane keypad sessions and 33/36 menu sessions. The other three selected an adjacent menu item. The host checks the outcome separately from the policy's completion prediction.
-- The [model examples](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer) use a separate Python API clock. On Windows and Mac, `python skywiggle.py bench --paired --rounds 24 --snapshot` measures both buffer paths and explicit snapshot queries. Python benchmark P95 uses the inclusive sample quantile.
+- The standalone synthetic policy completed 54/54 two-pane keypad sessions and 33/36 menu sessions. The other three hit View when the requested item was Open. The keypad sessions took the first exit 297 times in 297 decisions. The menus took it 120 times in 138 decisions. The host checks the outcome separately from the policy's completion prediction.
+- The [source model benchmarks](../../skywiggle.py) use a separate Python API clock. On Windows and Mac, `python skywiggle.py bench --paired --rounds 24 --snapshot` measures both buffer paths and explicit snapshot queries. Python benchmark P95 uses the inclusive sample quantile.
 - The Windows package passed `--verify-ui` and `--verify` in isolation. The Apple silicon app and tests were compiled, the archive was extracted and the ad hoc signature was verified. This round contains no macOS runtime timing, Linux execution or live microphone results.
 
 For the controller dimensions and the role of the offline teacher, see [the model guide](../model.md).

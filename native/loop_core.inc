@@ -9,7 +9,9 @@ constexpr int Hidden=40, GateIn=48, GateHidden=12;
 #else
 #include "loop_parameters.inc"
 #endif
-enum Mode { Original=0, One=1, Two=2, Shallow=3, Adaptive=4 };
+// One and LegacyTwo probe the original classification head. The trained
+// readouts and the learned gate are deployed together in Adaptive mode.
+enum Mode { One=1, LegacyTwo=2, Shallow=3, Adaptive=4 };
 
 inline void project(const float* input,const float* w,const float* b,
                     int k,int out,float* y,int offset=0){
@@ -269,7 +271,7 @@ inline Vec predict(Mode mode,PromptMemory& memory,const int* ids,const int* hist
     First first;
     first.run(z.data(),ids);
     if(mode==One){z.assign(first.output,first.output+D);return;}
-    if(mode!=Two){
+    if(mode==Shallow||mode==Adaptive){
       float input[Features],vote[GateIn];
       first.features(std::min(1.f,delta*.01f),absence,input);
 #ifdef SW_LOOP_POOL

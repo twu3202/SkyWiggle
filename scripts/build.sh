@@ -10,7 +10,7 @@ case "$(uname -sm)" in
   "Darwin arm64")
     cp native/sky.cpp build/sky.cpp
     /usr/bin/patch -s build/sky.cpp < desktop/macos/src/locator.diff
-    echo "bbe41ac094edd3743573193d0fc51bfb1b61000ed1d9a7f7473d87b6d020387d  build/sky.cpp" | shasum -a 256 -c -
+    echo "2002306b2899b88bc3476fc3fa97fbed8e669bb6e005c5fdc8915c9f6948b868  build/sky.cpp" | shasum -a 256 -c -
     flags+=(-DSW_REPORT_DEPTH=1 -include desktop/macos/src/VisualKernels.h)
     source=build/sky.cpp
     CLT=${CLT:-/Library/Developer/CommandLineTools}

@@ -8,9 +8,13 @@
 
 extern "C" int sw_digit_supported(const void *, int32_t);
 
-static void require(bool ok) {
-  if (!ok) throw std::runtime_error("snapshot invariant");
+static void invariant(bool ok, int line) {
+  if (!ok) {
+    std::fprintf(stderr,"snapshot invariant at line %d\n",line);
+    throw std::runtime_error("snapshot invariant");
+  }
 }
+#define require(test) invariant((test), __LINE__)
 struct Instance {
   void *p = sw_create();
   ~Instance() { sw_destroy(p); }
@@ -73,5 +77,22 @@ int main() {
     }
     submit(true);
   }
+  // A malformed replacement is a failed observation, not permission to
+  // continue on the last accepted frame. The caller must start a fresh goal.
+  auto prior = sw_snapshot(first.p);
+  require(prior && sw_step(first.p,image.data(),image.size()-1,initial,4,&a)<0);
+  require(!sw_snapshot(first.p));
+  require(sw_retarget(first.p,prior,initial,4,&a)<0);
+  require(sw_prepare_recent(first.p,prior)<0);
+  for(int q=0;q<10;++q)require(!sw_digit_supported(first.p,q));
+  require(sw_step(first.p,image.data(),image.size(),nullptr,0,&a)<0);
+  // Both engines here start with empty image caches. A still-warm engine
+  // would legitimately report fewer tiles even for the same prediction.
+  Instance clean;
+  require(sw_step(first.p,image.data(),image.size(),initial,4,&a)==0);
+  require(sw_step(clean.p,image.data(),image.size(),initial,4,&b)==0);
+  require(std::memcmp(&a,&b,sizeof(a))==0);
+  for(int q=0;q<10;++q)require(sw_digit_supported(first.p,q)==sw_digit_supported(clean.p,q));
+  require(sw_snapshot(first.p) && sw_snapshot(first.p)!=prior);
   std::printf("PASS %d raw, ticket and continuation pairs. Stale and foreign tickets rejected.\n",pairs);
 }

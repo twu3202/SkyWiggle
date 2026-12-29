@@ -24,6 +24,14 @@ When needed, the controller finishes the other first-pass rows and feeds them to
 
 The adaptive weights were trained on generated English and Chinese instructions. We used 77,400 instructions for the readouts, 24,000 for learning the routing decision and 8,100 for calibration. The three sets use distinct sequences of input IDs. The shared Transformer and visual networks stayed fixed in this stage. The [training receipt](../training/adaptive.json) includes tensor shapes, split counts and a digest.
 
+## Export the source checkpoint
+
+The weights in [loopnet](../loopnet) match this source tree. The release downloads and the model on Hugging Face are versioned separately. To export the six bundled networks, install NumPy and SafeTensors in a Python environment and run the following command from the repository root with a fresh output directory.
+
+    python scripts/export_model.py build/visual-model
+
+The exporter writes model.safetensors and config.json. For this revision the model file is 920,972 bytes. Its SHA-256 is 3dc74252e99c8d0df44ba28bf1c2d220b5925243721997df8291c88b80775585.
+
 ## Image reuse
 
 Mac and Windows compute only the central locator outputs. Each retained cell uses a 41 × 41 receptive field fully covered by the tile. This removes unused border calculations while keeping the weights and output grid unchanged.

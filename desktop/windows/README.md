@@ -21,6 +21,7 @@ Keep `SkyWiggle.exe` and `SkyVision.dll` from the same build together. The app c
 Use an x64 MSVC developer command prompt with C++17 and the Windows SDK. Put Python 3.10 or later with NumPy, the .NET 8 runtime, and the NuGet CLI on PATH. Run these commands from `desktop\windows`.
 
 ```bat
+python -m pip install -r ..\..\requirements.txt
 nuget install packages.config -OutputDirectory build\packages -ExcludeVersion -NonInteractive
 python build.py
 ```
@@ -62,6 +63,8 @@ set "T=..\desktop\windows\build\bin"
 "%T%\ReceiptTests.exe" 120 100 "%TEMP%\sky-readback.csv"
 python ..\scripts\check_digits.py "%T%\SkyVision.dll"
 ```
+
+Run the three timed commands twice with distinct output filenames to collect two blocks. Pool the rows from both files for each test. Use the sum of parse_ns and flow_ns for the stream, proposal_ns for separate turns and total_ns for receipts. Divide nanoseconds by one million for milliseconds. The first request of each group of ten changes the image.
 
 The paced test uses one flow for ten requests per frame. The separate-turn test creates a new flow and supplies fresh pixels on every request. The receipt test checks a native checkbox at the proposed location and rejects repeat submissions. See [timing intervals and aggregation](../../docs/desktop/results.md).
 

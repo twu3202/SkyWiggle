@@ -71,6 +71,10 @@ internal sealed class LiveVideo : IDisposable {
     public void StopForPhysical(){
         stop=true;Halt.Unless(pump.Join(500),"采集尚未停止，已取消鼠标操作。");
     }
-    public void Dispose(){stop=true;pump.Join(500);}
+    public void Dispose(){
+        stop=true;
+        // Run releases the active-capture lock. Never release it on timeout.
+        if(!pump.Join(500))flow.Fail(new Halt("The previous capture is still stopping."));
+    }
 }
 }

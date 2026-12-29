@@ -411,6 +411,16 @@ struct Engine {
   float strength = 0;
   int history[6] = {}, tokens[44] = {};
   bool started = false;
+  void invalidate() {
+    started = false;
+    cacheID = -1;
+    previous.clear();
+    raw.clear();
+    for (auto& tile : tiles) {
+      tile.pixels.clear();
+      tile.data.clear();
+    }
+  }
   void locate(const Bytes &g, int q, SWAction &out) {
     // Layout and glyph candidates are shared across all digit queries.
     // Only the green plane enters this locator. The page reader below uses RGB.
@@ -609,10 +619,13 @@ extern "C" void sw_destroy(void *ptr) { delete static_cast<Engine *>(ptr); }
 static int runStep(void *ptr, const uint8_t *pixels, size_t bytes,
                    const uint32_t *goal, size_t length, SWAction *out,
                    bool adaptive) {
-  if (!ptr || !pixels || !out || bytes != size_t(W * H * 4) || length > 44 ||
-      (goal != nullptr) != (length > 0))
-    return -1;
+  if (!ptr) return -1;
   auto engine = static_cast<Engine *>(ptr);
+  if (!pixels || !out || bytes != size_t(W * H * 4) || length > 44 ||
+      (goal != nullptr) != (length > 0)) {
+    engine->invalidate();
+    return -1;
+  }
   if (!goal && !engine->started)
     return -2;
   *out = {};
@@ -620,6 +633,7 @@ static int runStep(void *ptr, const uint8_t *pixels, size_t bytes,
     engine->step(pixels, goal, length, *out, adaptive);
     return 0;
   } catch (...) {
+    engine->invalidate();
     return -3;
   }
 }

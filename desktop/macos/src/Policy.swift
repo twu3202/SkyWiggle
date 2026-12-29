@@ -124,13 +124,13 @@ actor VisionPolicy {
     deinit { sw_destroy(engine) }
     private var published: WindowFrame.Identity?
     private var ticket: UInt64 = 0
-    private func idlePass(_ id: UInt64) -> Bool {
-        guard let engine, id != 0, id == ticket else { return false }
-        return sw_prepare_recent(engine,id) == 1
-    }
     func step(_ text: String, _ frame: WindowFrame) throws -> SWAction {
         let codes = text.unicodeScalars.map(\.value)
-        guard let engine, (1...44).contains(codes.count), frame.bgra.count == 1440 * 900 * 4 else { throw Request.unsupported }
+        guard let engine, (1...44).contains(codes.count), frame.bgra.count == 1440 * 900 * 4 else {
+            published = nil
+            ticket = 0
+            throw Request.unsupported
+        }
         let reuse = published === frame.identity && ticket != 0
         var result = SWAction()
         let rc = codes.withUnsafeBufferPointer { goal in
@@ -148,10 +148,6 @@ actor VisionPolicy {
         if !reuse {
             published = frame.identity
             ticket = sw_snapshot(engine)
-            let id = ticket
-            Task.detached(priority:.utility) { [weak self] in
-                while await self?.idlePass(id) == true { await Task.yield() }
-            }
         }
         return result
     }

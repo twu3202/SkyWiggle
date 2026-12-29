@@ -16,15 +16,15 @@ class PromptMemory {
     std::vector<float> hidden;
   };
   std::array<Entry, 16> entries;
-  size_t next = 0, pending = 0;
+  size_t next = 0, pending = 0, cursor = 0;
 
 public:
-  void beginFrame() { pending = entries.size(); }
+  void beginFrame() { pending = entries.size(); cursor = next; }
   // One bounded unit at a time so a newer frame or request can preempt
   // speculative work. Only consider goals actually seen by this engine.
   const int *take() {
     if (!pending) return nullptr;
-    auto& row = entries[(next + --pending) % entries.size()];
+    auto& row = entries[(cursor + --pending) % entries.size()];
     if (!row.hidden.empty()) return row.ids;
     pending = 0;
     return nullptr;

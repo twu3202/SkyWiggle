@@ -63,6 +63,10 @@ internal sealed class Flow : IDisposable {
     readonly object sync=new object();
     readonly CancellationToken token;
     readonly Thread worker;
+    // Live turns are exclusive until the previous worker has really exited.
+    // Pixel-only replays can use immutable fixtures acquired before the clock.
+    static int liveWorker;
+    readonly bool live;
     readonly VisionCache cache;
     readonly long lease;
     Model initial;
@@ -83,16 +87,28 @@ internal sealed class Flow : IDisposable {
     Exception fatal,failed;
     public static long Now {get{return Stopwatch.GetTimestamp();}}
     static double Ms(long t){return t*1000.0/Stopwatch.Frequency;}
-    public Flow(CancellationToken cancel,Shot prior=null,Model.Region[] regions=null,VisionCache reuse=null){
-        cache=reuse;
-        if(cache!=null){
-            initial=cache.Take(prior,out lease);
-            Reused=initial!=null;
+    public Flow(CancellationToken cancel,Shot prior=null,Model.Region[] regions=null,VisionCache reuse=null,bool live=false){
+        this.live=live;
+        if(live){
+            Halt.Unless(Interlocked.CompareExchange(ref liveWorker,1,0)==0,
+                        "The previous vision worker is still stopping.");
+            time=Now;
+            acquisition=Shot.Watermark;
         }
-        token=cancel;previous=prior;boxes=regions;
-        worker=new Thread(Work){IsBackground=true,Name="SkyWiggle vision"};
-        try{worker.Start();}
-        catch{if(initial!=null)initial.Dispose();throw;}
+        try{
+            cache=reuse;
+            if(cache!=null){
+                initial=cache.Take(prior,out lease);
+                Reused=initial!=null;
+            }
+            token=cancel;previous=prior;boxes=regions;
+            worker=new Thread(Work){IsBackground=true,Name="SkyWiggle vision"};
+            worker.Start();
+        }catch{
+            if(live)Interlocked.Exchange(ref liveWorker,0);
+            if(initial!=null)initial.Dispose();
+            throw;
+        }
     }
     internal void Preserve(Shot displayed){
         lock(sync){
@@ -113,7 +129,7 @@ internal sealed class Flow : IDisposable {
     public void Push(Shot image,long timestamp){
         lock(sync){
             if(closed||token.IsCancellationRequested||fatal!=null)return;
-            if(latest==null&&Reused&&image.Acquisition<=previous.Acquisition)return;
+            if(previous!=null&&image.Acquisition<=previous.Acquisition)return;
             timestamp=Math.Min(timestamp,image.Acquired);
             if(timestamp<=0||timestamp<time||image.Acquisition<=acquisition)return;
             acquisition=image.Acquisition;
@@ -221,7 +237,11 @@ internal sealed class Flow : IDisposable {
                 keep=fatal==null&&ReferenceEquals(retain,latest)?retain:null;
                 idle=null;
             }
-            if(model!=null && (cache==null||!cache.Save(lease,model,keep)))model.Dispose();
+            try{
+                if(model!=null && (cache==null||!cache.Save(lease,model,keep)))model.Dispose();
+            }finally{
+                if(live)Interlocked.Exchange(ref liveWorker,0);
+            }
         }
     }
     public int Overlap(long begin,long end){
@@ -324,7 +344,12 @@ internal sealed class Flow : IDisposable {
     }
     public void Dispose(){
         lock(sync){closed=true;Monitor.PulseAll(sync);}
-        worker.Join(500);
+        if(!worker.Join(500)){
+            // Never hand a timed-out lease to a later command. The live
+            // worker lock remains held until the worker's finally completes.
+            lock(sync){retain=null;}
+            if(cache!=null)cache.Clear();
+        }
     }
 }
 }

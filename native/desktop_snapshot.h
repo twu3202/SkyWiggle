@@ -1,5 +1,6 @@
 // Desktop only. A serial engine owns an immutable BGRA snapshot. Every
 // successful raw submission issues a new ticket, even on byte equality.
+// A failed raw submission revokes the ticket and the continuation state.
 // A goal on that snapshot runs the policy with the same dispatch guards.
 // These functions never accept a caller's mutable image as proof of equality.
 #pragma once

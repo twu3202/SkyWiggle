@@ -137,8 +137,8 @@ def main():
                 if (
                     a.get("query") == key
                     and a["intent"] == key
-                    and a["p"] > 0.5
-                    and a["strength"] > 1
+                    and (a["p"] >= 0.5 if sys.platform == "win32" else a["p"] > 0.5)
+                    # The native guard checks the unrounded strength above 1.
                     and supported(policy.ptr, key)
                 ):
                     x, y = a["xy"]
@@ -146,6 +146,8 @@ def main():
                     result = "correct" if hit else "wrong"
                 counts[group][result] += 1
     print(json.dumps(counts, indent=2))
+    if any(group["wrong"] for group in counts.values()):
+        raise SystemExit("A wrong point passed the desktop guard")
     if counts["missing"]["manual"] != 60 or counts["original"]["correct"] != 54:
         raise SystemExit("Unexpected result on a bundled image")
 

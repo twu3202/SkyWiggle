@@ -437,6 +437,7 @@ struct Engine {
   bool started = false;
   void invalidate() {
     ticket = 0;
+    ready = 0;
     started = rawValid = local.ready = local.layout.ready = false;
     cacheID = -1;
     previousMatchesCache = false;
@@ -526,13 +527,14 @@ struct Engine {
     out.y = position / S * 4;
     out.score = strength;
   }
-  Vec controller(int delta, const int *preview = nullptr) {
+  Vec controller(int delta, const int *preview = nullptr, unsigned *depth = nullptr) {
 #ifdef SW_DESKTOP_DEPTH
     const int* ids=preview ? preview : tokens;
     loop_core::Decision evidence{};
     auto result=loop_core::predict(loop_core::SW_DESKTOP_DEPTH, prompts, ids,
                                    preview ? nullptr : history, delta, absence, evidence);
 #ifdef SW_REPORT_DEPTH
+    if (depth) *depth = evidence.depth;
     if (!preview) lastDepth = evidence.depth;
 #endif
     return result;
@@ -562,13 +564,20 @@ struct Engine {
   struct Prepared {
     int ids[44];
     Vec probabilities;
+#ifdef SW_REPORT_DEPTH
+    unsigned depth = 0;
+#endif
   };
   std::array<Prepared, 16> prepared;
   size_t ready = 0;
   Vec retargetScores() {
     for (size_t i = 0; i < ready; ++i)
-      if (!std::memcmp(tokens, prepared[i].ids, sizeof(tokens)))
+      if (!std::memcmp(tokens, prepared[i].ids, sizeof(tokens))) {
+#ifdef SW_REPORT_DEPTH
+        lastDepth = prepared[i].depth;
+#endif
         return prepared[i].probabilities;
+      }
     return controller(0);
   }
   bool prepareOne() {
@@ -576,7 +585,11 @@ struct Engine {
     if (!next || ready == prepared.size()) return false;
     auto& row = prepared[ready];
     std::copy_n(next, 44, row.ids);
+#ifdef SW_REPORT_DEPTH
+    row.probabilities = controller(0, row.ids, &row.depth);
+#else
     row.probabilities = controller(0, row.ids);
+#endif
     ++ready;
     return true;
   }
@@ -745,10 +758,13 @@ extern "C" void *sw_create() {
 extern "C" void sw_destroy(void *ptr) { delete static_cast<Engine *>(ptr); }
 extern "C" int sw_step(void *ptr, const uint8_t *pixels, size_t bytes,
                        const uint32_t *goal, size_t length, SWAction *out) {
-  if (!ptr || !pixels || !out || bytes != size_t(W * H * 4) || length > 44 ||
-      (goal != nullptr) != (length > 0))
-    return -1;
+  if (!ptr) return -1;
   auto engine = static_cast<Engine *>(ptr);
+  if (!pixels || !out || bytes != size_t(W * H * 4) || length > 44 ||
+      (goal != nullptr) != (length > 0)) {
+    engine->invalidate();
+    return -1;
+  }
   if (!goal && !engine->started)
     return -2;
   *out = {};

@@ -49,15 +49,47 @@ internal static class SnapshotSafetyTests {
             f.Push(old,Flow.Now);
             Reject(()=>f.Commit(expired,old,null));
         }
+        // A live turn rejects even an identical image acquired before start,
+        // with or without an idle lease, and stale compositor timestamps.
+        long beforeStart=Flow.Now-Stopwatch.Frequency;
+        var beforeLive=Read("frame0.png");
+        using(var active=new Flow(CancellationToken.None,live:true)){
+            Reject(()=>{using(var other=new Flow(CancellationToken.None,live:true)){}});
+            active.Push(beforeLive,Flow.Now);
+            var next=Read("frame0.png");
+            active.Push(next,beforeStart);
+            Must(active.Frames==0);
+            active.Push(Read("frame0.png"),Flow.Now);
+            Must(active.Frames==1);
+        }
+        using(var freshTurn=new Flow(CancellationToken.None,beforeLive,null,null,true)){
+            freshTurn.Push(beforeLive,Flow.Now);
+            Must(!freshTurn.Reused&&freshTurn.Frames==0);
+        }
         // Approvals must be bound to an exact, current observation only once.
-        var preview=new Preview(a,six,new ActionPoint{At=new Point(540,492)},false);
+        var target=new ActionPoint{At=new Point(540,492)};
+        var original=Read("frame0.png");
+        foreach(var stale in new[]{original,Read("frame0.png")}){
+            using(var f=new Flow(CancellationToken.None)){
+                var replay=new Preview(stale,six,target,false);
+                f.Push(original,Flow.Now); // same object, then older but identical pixels
+                Reject(()=>f.Bind(replay,six,false));
+            }
+        }
+        var preview=new Preview(original,six,target,false);
         using(var f=new Flow(CancellationToken.None)){
-            f.Push(copy,Flow.Now);
-            Reject(()=>f.Commit(null,copy,null));
+            var fresh=Read("frame0.png");
+            f.Push(fresh,Flow.Now);
+            Reject(()=>f.Commit(null,fresh,null));
+            Reject(()=>Preview.Consume(preview,fresh,six,target,false));
             var bound=f.Bind(preview,six,false);
+            Reject(()=>Preview.Consume(preview,fresh,six,target,false));
+            Reject(()=>Preview.Consume(preview,original,six,bound.Plan,false));
+            Preview.Consume(preview,fresh,six,bound.Plan,false);
+            Reject(()=>Preview.Consume(preview,fresh,six,bound.Plan,false));
             Reject(()=>f.Commit(bound,a,null));
-            f.Commit(bound,copy,null);
-            Reject(()=>f.Commit(bound,copy,null));
+            f.Commit(bound,fresh,null);
+            Reject(()=>f.Commit(bound,fresh,null));
             Reject(()=>f.Bind(preview,six,false));
         }
         using(var f=new Flow(CancellationToken.None)){

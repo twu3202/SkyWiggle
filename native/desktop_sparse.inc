@@ -201,7 +201,7 @@ struct Glyph {
       next.fill(255);
       int lo=std::max(0,-x),hi=std::min(24,W-x);
       for(int line=std::max(0,-y);line<std::min(24,H-y);line++)
-        std::memcpy(next.data()+24*line+lo,plane.data()+(y+line)*W+x+lo,hi-lo);
+        std::memcpy(next.data()+24*line+lo,plane.data()+((y+line)*W+x+lo),hi-lo);
     }
     if(evidence.empty()||std::memcmp(bytes.data(),next.data(),next.size())!=0){
       auto current=glyphScores(plane,center);

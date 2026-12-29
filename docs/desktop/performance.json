@@ -972,5 +972,49 @@
       "adaptive": 241,
       "original": 24
     }
+  },
+  "standalone_sessions": {
+    "keypad": {
+      "sessions": 54,
+      "success": 54,
+      "one_pass": 297,
+      "two_pass": 0
+    },
+    "menus": {
+      "sessions": 36,
+      "success": 33,
+      "one_pass": 120,
+      "two_pass": 18,
+      "misses": [
+        {
+          "size": 13,
+          "offset": [
+            92,
+            80
+          ],
+          "expected": "Open",
+          "hit": "View"
+        },
+        {
+          "size": 14,
+          "offset": [
+            307,
+            217
+          ],
+          "expected": "Open",
+          "hit": "View"
+        },
+        {
+          "size": 16,
+          "offset": [
+            470,
+            356
+          ],
+          "expected": "Open",
+          "hit": "View"
+        }
+      ]
+    },
+    "model_sha256": "3dc74252e99c8d0df44ba28bf1c2d220b5925243721997df8291c88b80775585"
   }
 }

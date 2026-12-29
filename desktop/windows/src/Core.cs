@@ -165,6 +165,7 @@ internal sealed class Shot {
     // A clock tick can cover two captures. A late publisher cannot turn an
     // older observation into fresh evidence by changing its arrival time.
     static long sequence;
+    internal static long Watermark {get{return Interlocked.Read(ref sequence);}}
     internal readonly long Acquisition=Interlocked.Increment(ref sequence);
     internal readonly long Acquired=Stopwatch.GetTimestamp();
     public const int W=1440,H=900;

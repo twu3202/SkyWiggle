@@ -2,9 +2,9 @@
 
 # SkyWiggle
 
-SkyWiggle is a Skydive-style desktop agent that proposed a new target in **22 microseconds** on a verified frame in a Windows CPU replay. Its Looped Transformer reads the command, checks the screen and decides whether a second pass would help.
+SkyWiggle is a Skydive-style desktop agent that proposed a target in **22 microseconds** on a verified frame in a warm Windows CPU replay. Its Looped Transformer reads the command, checks the screen and decides whether a second pass would help.
 
-[Latest release for Windows](https://github.com/twu3202/SkyWiggle/releases/latest/download/SkyWiggle-Windows-x64.zip) · [Latest release for Mac](https://github.com/twu3202/SkyWiggle/releases/latest/download/SkyWiggle-macOS-arm64.zip) · [Model weights](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer) · [中文](docs/desktop/zh.md)
+[Latest release for Windows](https://github.com/twu3202/SkyWiggle/releases/latest/download/SkyWiggle-Windows-x64.zip) · [Latest release for Mac](https://github.com/twu3202/SkyWiggle/releases/latest/download/SkyWiggle-macOS-arm64.zip) · [Source weights](loopnet) · [Published model](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer) · [中文](docs/desktop/zh.md)
 
 ![SkyWiggle’s full startup UI on Windows](docs/desktop/command-bar.png)
 
@@ -20,7 +20,7 @@ The visual model runs inside the app. No CUDA, remote inference, model server or
 | Separate command, same pixels supplied again | **0.704 ms** | **1.065 ms** |
 | Separate command, different image | **7.047 ms** | **9.733 ms** |
 
-We timed each request from command parsing to a checked point on an Intel Core i5-14600KF at 5 Hz. The first row reuses an observation the stream has already verified. The next two include a new task and a fresh image submission. All three start with the pixels in memory. Capture, speech, manual approval, input delivery and rendering are outside this clock.
+We timed each request from command parsing to a checked point on an Intel Core i5-14600KF at 5 Hz. The first row reuses a verified frame and cycles through nine familiar commands. Between requests the app can precompute class scores. Each request still checks the location. The next two include a new task and a fresh image submission. All three start with the pixels in memory. Capture, speech, manual approval, input delivery and rendering are outside this clock.
 
 For a separate 10 Hz check, the test also activated a hidden native control and read back its new state. **240 of 240** receipts matched, with a median of **0.106 ms** and a P95 of **6.780 ms** across repeated and changing frames. [See the test setup and exact intervals](docs/desktop/results.md).
 
@@ -28,7 +28,7 @@ For a separate 10 Hz check, the test also activated a hidden native control and 
 
 The controller can return after one pass or run the same **4,872-parameter block** again. Its second readout uses word position to distinguish two targets in a correction. In 90 simulated sessions, **417 of 435 decisions** took the first exit. The policy completed all 54 two-pane keypad tasks and 33 of 36 menu tasks.
 
-The full visual policy has **277,847 learned parameters**, including five vision networks. We used our INT4 Qwen4-35B-A3B teacher offline. Only the small student and the local vision models are needed at inference. [Explore the architecture](docs/model.md) · [Hugging Face checkpoint](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer)
+The full visual policy has **277,847 learned parameters**, including five vision networks. We used our INT4 Qwen4-35B-A3B teacher offline. Only the small student and the local vision models are needed at inference. [Explore the architecture](docs/model.md) · [Export these weights](docs/model.md#export-the-source-checkpoint)
 
 ## Where SkyWiggle fits
 
@@ -36,7 +36,7 @@ The full visual policy has **277,847 learned parameters**, including five vision
 
 | Project | Hardware and inference path | Reported result | What the clock covers |
 |---|---|---:|---|
-| **SkyWiggle Desktop** | **Intel Core i5-14600KF CPU** | **0.022 ms** | Median to a checked point in a running stream, with a new command and a verified frame. |
+| **SkyWiggle Desktop** | **Intel Core i5-14600KF CPU** | **0.022 ms** | Median to a checked point in a running stream, with a repeated command set and a verified frame. |
 | **SkyWiggle Desktop** | **Same CPU, separate commands** | **0.704 ms / 7.047 ms** | Median to a checked point when resubmitting the same pixels / submitting different pixels. |
 | [Open-Skydive](https://github.com/lancelin111/open-skydive/blob/408c2edda2af1c897cdf46df2769512d479c841c/README.md#L103-L110) | RTX 4090/5090 class · Qwen4-35B-A3B | 93.9 ms / 225.7 ms | Request to first parsed action with a visual KV hit / [a cold 540p screen](https://github.com/lancelin111/open-skydive/blob/408c2edda2af1c897cdf46df2769512d479c841c/cloud/README.md#L5-L7). Prior prefill and input dispatch excluded. |
 | [Opensky](https://github.com/saadkamal/opensky/blob/910c29d84147333782562e6d37d8ab99e618a82f/docs/latency.md#L112-L136) | M3 Max · Ollama, Qwen3-VL 2B | 1,142 ms | Warm median to validated coordinates on seven app screenshots, including server checks. 7/7 after the authors corrected a label. |

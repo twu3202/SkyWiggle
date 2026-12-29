@@ -217,21 +217,22 @@
    Vec numbers;
    float absence = 0;
  #ifdef SKYWIGGLE_ADAPTIVE
-@@ -411,10 +423,23 @@
-   float strength = 0;
+@@ -412,10 +424,11 @@
    int history[6] = {}, tokens[44] = {};
    bool started = false;
-+  void invalidate() {
+   void invalidate() {
+-    started = false;
 +    ticket = 0;
 +    started = rawValid = local.ready = local.layout.ready = false;
-+    cacheID = -1;
+     cacheID = -1;
+-    previous.clear();
+-    raw.clear();
 +    locatorCurrent = false;
 +    changes.pending.fill(true);
-+    for (auto& tile : tiles) {
-+      tile.pixels.clear();
-+      tile.data.clear();
-+    }
-+  }
+     for (auto& tile : tiles) {
+       tile.pixels.clear();
+       tile.data.clear();
+@@ -424,7 +437,9 @@
    void locate(const Bytes &g, int q, SWAction &out) {
      // Layout and glyph candidates are shared across all digit queries.
      // Only the green plane enters this locator. The page reader below uses RGB.
@@ -242,7 +243,7 @@
        if (q < 10) {
          position = digitPosition[q];
          strength = digitStrength[q];
-@@ -429,7 +454,8 @@
+@@ -439,7 +454,8 @@
      std::array<int, 270> updated{};
      parallel(270, [&](int i) {
        int row = i / 18, col = i % 18;
@@ -252,7 +253,7 @@
        auto &data = tiles[i].data;
        if (data.empty())
          return;
-@@ -439,6 +465,7 @@
+@@ -449,6 +465,7 @@
              (q < 10 ? *std::max_element(a, a + 10) : a[q]) - a[22];
        }
      });
@@ -260,7 +261,7 @@
      out.tiles = std::accumulate(updated.begin(), updated.end(), 0);
      if (q < 10) {
        Map small{56, 90, Vec(56 * 90 * 2)};
-@@ -452,34 +479,19 @@
+@@ -462,34 +479,19 @@
            small.a[2 * (i * 90 + j)] = d;
            small.a[2 * (i * 90 + j) + 1] = d > 0.55f;
          }
@@ -300,7 +301,7 @@
        Vec logits(n);
        for (int digit = 0; digit < 10; digit++) {
          for (int i = 0; i < n; i++)
-@@ -495,27 +507,36 @@
+@@ -505,27 +507,36 @@
        strength = score[position];
      }
      cache = g;
@@ -343,7 +344,7 @@
      block(z, true);
      Vec logits =
          linear(linear(norm(z, p::n3w, p::n3b), p::head1, true), p::head2);
-@@ -523,8 +544,14 @@
+@@ -533,8 +544,14 @@
      return logits;
  #endif
    }
@@ -359,7 +360,7 @@
      if (goal) {
        std::fill_n(history, 6, 0);
        for (int i = 0; i < 44; i++)
-@@ -534,34 +561,68 @@
+@@ -544,34 +561,68 @@
      int delta = 0;
      // Exact bytes, no hash collisions. A new goal resets history and delta.
      // Always run the controller, including on repeated frames.
@@ -449,7 +450,7 @@
  #ifdef SKYWIGGLE_ADAPTIVE
        reduced = std::move(frame);
        neutralNumbers.clear();
-@@ -569,7 +630,6 @@
+@@ -579,7 +630,6 @@
  #endif
      }
      out.delta = delta;
@@ -457,7 +458,7 @@
      int action = argmax(logits, 30);
      const Vec *prediction = &numbers;
  #ifdef SKYWIGGLE_ADAPTIVE
-@@ -595,9 +655,30 @@
+@@ -605,9 +655,30 @@
        out.x = (action % 2 ? 3 : 1) * W / 4;
        out.y = H / 2;
      }
@@ -488,7 +489,7 @@
  extern "C" void *sw_create() {
    try {
      return new Engine();
-@@ -616,10 +697,14 @@
+@@ -629,8 +700,11 @@
    if (!goal && !engine->started)
      return -2;
    *out = {};
@@ -499,11 +500,8 @@
 +    engine->prompts.beginFrame();
      return 0;
    } catch (...) {
-+    engine->invalidate();
-     return -3;
-   }
- }
-@@ -627,10 +712,3 @@
+     engine->invalidate();
+@@ -641,10 +715,3 @@
                         const uint32_t *goal, size_t length, SWAction *out) {
    return runStep(ptr, pixels, bytes, goal, length, out, false);
  }
