@@ -1,0 +1,130 @@
+{
+  "format": "skywiggle-adaptive-v1",
+  "sha256": "8a639624c849a843149b4b46aea03c72f0f5a880f97e2721c980d1dabce3740e",
+  "base": "workflow.npz",
+  "parameters": {
+    "first_pass_classifier": 5190,
+    "exit": 601,
+    "pool": 10752,
+    "ordered_readout": 10206,
+    "lexical_risk": 257
+  },
+  "training": "Synthetic command and screen-state histories. All five vision encoders, the shared block and the original two-pass readout remain frozen.",
+  "tensor_shapes": {
+    "mean": [
+      98
+    ],
+    "inv": [
+      98
+    ],
+    "mat1": [
+      98,
+      40
+    ],
+    "bias1": [
+      40
+    ],
+    "mat2": [
+      40,
+      30
+    ],
+    "bias2": [
+      30
+    ],
+    "ctr": [
+      48
+    ],
+    "invGate": [
+      48
+    ],
+    "gateW": [
+      48,
+      12
+    ],
+    "gateB": [
+      12
+    ],
+    "gateOut": [
+      12
+    ],
+    "gateBias": [
+      1
+    ],
+    "tailMean": [
+      128
+    ],
+    "tailInv": [
+      128
+    ],
+    "tailWeights": [
+      128,
+      64
+    ],
+    "tailHidden": [
+      64
+    ],
+    "tailOut": [
+      64,
+      30
+    ],
+    "tailBias": [
+      30
+    ],
+    "poolIds": [
+      448
+    ],
+    "poolValues": [
+      448,
+      24
+    ],
+    "observedCharacters": [
+      512
+    ],
+    "cautiousPieces": [
+      36
+    ],
+    "threshold": [
+      1
+    ],
+    "riskIds": [
+      256
+    ],
+    "riskWeights": [
+      257
+    ],
+    "riskThreshold": [
+      1
+    ]
+  },
+  "binary16": [
+    "poolValues"
+  ],
+  "lookup": [
+    "observedCharacters",
+    "poolIds",
+    "cautiousPieces",
+    "riskIds"
+  ],
+  "decision_constants": [
+    "threshold",
+    "riskThreshold"
+  ],
+  "isolated_token_divisor": 6,
+  "completion_confidence": 0.99,
+  "splits": {
+    "readout": {
+      "instructions": 77400,
+      "states": 167588
+    },
+    "routing": {
+      "instructions": 24000,
+      "states": 54682
+    },
+    "calibration": {
+      "instructions": 8100,
+      "states": 19882
+    }
+  },
+  "seed": 140755,
+  "gate_seed": 2901833
+}

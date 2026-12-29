@@ -6,6 +6,13 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#ifdef SW_DESKTOP_DEPTH
+#include <iterator>
+#include "desktop_prompt.h"
+#if defined(__APPLE__) && defined(__aarch64__)
+#include <arm_neon.h>
+#endif
+#endif
 #include <numeric>
 #include <vector>
 #if defined(_WIN32)
@@ -378,7 +385,14 @@ Vec glyphScores(const Bytes &gray, int pos) {
   for (float &v : logits) v = v - mx - normalizer;
   return logits;
 }
+#ifdef SW_DESKTOP_DEPTH
+#include "loop_core.inc"
+#endif
 struct Engine {
+#ifdef SW_DESKTOP_DEPTH
+  PromptMemory prompts;
+  loop_core::Decision decision{};
+#endif
   std::array<Tile, 270> tiles;
   Bytes previous, cache, raw;
   Vec numbers;
@@ -486,7 +500,11 @@ struct Engine {
     out.y = position / S * 4;
     out.score = strength;
   }
-  Vec controller(int delta, float absent) const {
+  Vec controller(int delta, float absent) {
+#ifdef SW_DESKTOP_DEPTH
+    return loop_core::predict(loop_core::SW_DESKTOP_DEPTH, prompts, tokens,
+                              history, delta, absent, decision);
+#else
     Vec state(72);
     for (int i = 0; i < 6; i++)
       std::copy_n(p::prev + history[i] * 8, 8, state.data() + i * 8);
@@ -503,6 +521,7 @@ struct Engine {
         linear(linear(norm(z, p::n3w, p::n3b), p::head1, true), p::head2);
     softmax(logits.data(), 30);
     return logits;
+#endif
   }
   void step(const uint8_t *pixels, const uint32_t *goal, size_t length,
             SWAction &out, [[maybe_unused]] bool adaptive) {
@@ -608,3 +627,10 @@ extern "C" int sw_step(void *ptr, const uint8_t *pixels, size_t bytes,
                        const uint32_t *goal, size_t length, SWAction *out) {
   return runStep(ptr, pixels, bytes, goal, length, out, false);
 }
+
+#ifdef SW_DESKTOP_DEPTH
+// Introspection for the isolated runner only. A depth has no input authority.
+extern "C" int sw_last_depth(const void *ptr) {
+  return ptr ? int(static_cast<const Engine *>(ptr)->decision.depth) : 0;
+}
+#endif
