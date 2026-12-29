@@ -3,7 +3,7 @@ SkyWiggle Desktop · Windows x64
 请在隔离的测试桌面上试用。程序会读取目标窗口画面，也能发出真实的点击、滚动和键盘输入。请避开发送、支付、删除、权限确认和敏感内容。已经发出的动作无法撤销。
 
 启动
-建议使用支持 AVX2 和 FMA 的 Windows x64 电脑，备有 .NET Framework 4.8 和 VC++ x64 运行库。应用未签名。请对照 SHA256SUMS 核验 SkyWiggle-Windows-x64.zip。退出正在运行的 SkyWiggle，将整个 ZIP 解压到新目录，打开 SkyWiggle.exe。不要单独复制程序。输入 practice 并按回车打开练习场。
+建议使用支持 AVX2、FMA 和 F16C 的 Windows x64 电脑，备有 .NET Framework 4.8 和 VC++ x64 运行库。应用未签名。请对照 SHA256SUMS 核验 SkyWiggle-Windows-x64.zip。退出正在运行的 SkyWiggle，将整个 ZIP 解压到新目录，打开 SkyWiggle.exe。不要单独复制程序。输入 practice 并按回车打开练习场。
 
 界面与指令
 界面固定为英文，支持部分中英文键入指令。听写只支持普通话。

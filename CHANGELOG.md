@@ -1,5 +1,13 @@
 # SkyWiggle Desktop
 
+## Unreleased
+
+- Run the shared Transformer block once or twice, with a learned gate and order-sensitive refinement.
+- Reuse verified observations and update spatial features for separate changed regions.
+- Keep a short-lived Windows engine across turns. Reject stale approvals, repeated submissions and out-of-order frames.
+- Use CPU capture by default on Windows, with a separate opt-in build for Direct3D capture.
+- Provide native Windows and Mac snapshot queries, paired timing tools, controlled readback tests and a SafeTensors exporter.
+
 ## v0.3.3
 
 - **A faster handoff between frames.** Windows and Mac now save the image in parallel after locating the target. The next instruction can reuse visual features once every byte matches.

@@ -2,11 +2,9 @@
 
 # SkyWiggle
 
-**66 microseconds. No GPU.**
+SkyWiggle is a Skydive-style desktop agent that proposed a new target in **22 microseconds** on a verified frame in a Windows CPU replay. Its Looped Transformer reads the command, checks the screen and decides whether a second pass would help.
 
-SkyWiggle is a Skydive-style desktop agent for Windows and Mac. Its Looped Transformer runs locally on your CPU. In a burst of requests on the same screen, the desktop engine proposed a new target in a median **66 µs on Intel Core i5** and **83 µs on Apple M5**. When the image changed, the medians were **7.11 ms** and **5.22 ms**.
-
-[Download for Windows](https://github.com/twu3202/SkyWiggle/releases/latest/download/SkyWiggle-Windows-x64.zip) · [Download for Mac](https://github.com/twu3202/SkyWiggle/releases/latest/download/SkyWiggle-macOS-arm64.zip) · [Model weights](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer) · [中文](docs/desktop/zh.md)
+[Latest release for Windows](https://github.com/twu3202/SkyWiggle/releases/latest/download/SkyWiggle-Windows-x64.zip) · [Latest release for Mac](https://github.com/twu3202/SkyWiggle/releases/latest/download/SkyWiggle-macOS-arm64.zip) · [Model weights](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer) · [中文](docs/desktop/zh.md)
 
 ![SkyWiggle’s full startup UI on Windows](docs/desktop/command-bar.png)
 
@@ -14,20 +12,23 @@ One command bar. Type “open browser”, dictate a command, or pick a spot in a
 
 ## GPU-free inference
 
-No dedicated GPU, CUDA, API key or model server required. Ask for a different target on the same screen and SkyWiggle checks the image while the controller computes the next action.
+The visual model runs inside the app. No CUDA, remote inference, model server or API key. The default Windows build uses GDI capture. Optional dictation uses local speech models on Windows and installed Apple speech assets on Mac.
 
-| Platform | Same frame, new target · P50 | P95 | Frame change · P50 | P95 |
-|---|---:|---:|---:|---:|
-| Windows · Intel Core i5-14600KF | **0.066 ms** | 0.247 ms | **7.11 ms** | 22.93 ms |
-| macOS · Apple M5 | **0.083 ms** | 0.173 ms | **5.22 ms** | 24.00 ms |
+| Windows CPU replay | Median | P95 |
+|---|---:|---:|
+| New target on a verified frame in a running stream | **0.022 ms** | **0.065 ms** |
+| Separate command, same pixels supplied again | **0.704 ms** | **1.065 ms** |
+| Separate command, different image | **7.047 ms** | **9.733 ms** |
 
-We timed 10,800 predictions per run on nine prepared frames, from pixels in memory to a proposed action. Capture, speech, OCR, confirmation and input delivery are separate. Windows uses Direct3D 11 for capture. [Repeat runs, a second Windows PC and requests spaced 200 ms apart](docs/desktop/results.md)
+We timed each request from command parsing to a checked point on an Intel Core i5-14600KF at 5 Hz. The first row reuses an observation the stream has already verified. The next two include a new task and a fresh image submission. All three start with the pixels in memory. Capture, speech, manual approval, input delivery and rendering are outside this clock.
 
-## Two passes through one tiny Transformer
+For a separate 10 Hz check, the test also activated a hidden native control and read back its new state. **240 of 240** receipts matched, with a median of **0.106 ms** and a P95 of **6.780 ms** across repeated and changing frames. [See the test setup and exact intervals](docs/desktop/results.md).
 
-The visual controller has **114,414 parameters**. Both passes share one **4,872-parameter block**. The locator reuses unchanged tiles, so a new request on the same screen can use the cached visual features while the controller reconsiders the instruction.
+## One Transformer block, one or two passes
 
-We used a 35B teacher offline during training. The desktop app runs the visual policy locally. Windows, macOS and the standalone [Skydive-Style-Looped-Transformer](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer) use the same visual weights. [Explore the model](docs/model.md) or try the six-frame demo without granting desktop access.
+The controller can return after one pass or run the same **4,872-parameter block** again. Its second readout uses word position to distinguish two targets in a correction. In 90 simulated sessions, **417 of 435 decisions** took the first exit. The policy completed all 54 two-pane keypad tasks and 33 of 36 menu tasks.
+
+The full visual policy has **277,847 learned parameters**, including five vision networks. We used our INT4 Qwen4-35B-A3B teacher offline. Only the small student and the local vision models are needed at inference. [Explore the architecture](docs/model.md) · [Hugging Face checkpoint](https://huggingface.co/Twu31/Skydive-Style-Looped-Transformer)
 
 ## Where SkyWiggle fits
 
@@ -35,8 +36,8 @@ We used a 35B teacher offline during training. The desktop app runs the visual p
 
 | Project | Hardware and inference path | Reported result | What the clock covers |
 |---|---|---:|---|
-| **SkyWiggle Desktop** | **Apple M5 CPU · local visual policy** | **0.083 ms / 5.22 ms** | Median for a new target on the same image / changing frames. Nine images, in-memory pixels to proposal. |
-| **SkyWiggle Desktop** | **Core i5-14600KF CPU · local visual policy** | **0.066 ms / 7.11 ms** | Same task and timing interval on Windows. |
+| **SkyWiggle Desktop** | **Intel Core i5-14600KF CPU** | **0.022 ms** | Median to a checked point in a running stream, with a new command and a verified frame. |
+| **SkyWiggle Desktop** | **Same CPU, separate commands** | **0.704 ms / 7.047 ms** | Median to a checked point when resubmitting the same pixels / submitting different pixels. |
 | [Open-Skydive](https://github.com/lancelin111/open-skydive/blob/408c2edda2af1c897cdf46df2769512d479c841c/README.md#L103-L110) | RTX 4090/5090 class · Qwen4-35B-A3B | 93.9 ms / 225.7 ms | Request to first parsed action with a visual KV hit / [a cold 540p screen](https://github.com/lancelin111/open-skydive/blob/408c2edda2af1c897cdf46df2769512d479c841c/cloud/README.md#L5-L7). Prior prefill and input dispatch excluded. |
 | [Opensky](https://github.com/saadkamal/opensky/blob/910c29d84147333782562e6d37d8ab99e618a82f/docs/latency.md#L112-L136) | M3 Max · Ollama, Qwen3-VL 2B | 1,142 ms | Warm median to validated coordinates on seven app screenshots, including server checks. 7/7 after the authors corrected a label. |
 | [Opensky](https://github.com/saadkamal/opensky/blob/910c29d84147333782562e6d37d8ab99e618a82f/docs/latency.md#L112-L136) | M3 Max · Studio, Qwen4 35B-A3B | 1,772 ms | Same seven screenshots, warm median including model checks and generation. 7/7 after correction. |
@@ -72,7 +73,7 @@ Check the ZIP against the published checksums. The Windows build is unsigned. Th
 
 ## Run the visual demo without desktop access
 
-On Apple silicon or AVX2/FMA Linux, use Python 3.10+ and a C++17 compiler. The included CLI reads image files and emits predictions.
+Use Python 3.10+ and a C++17 compiler on Apple silicon or on a Windows or Linux x86-64 CPU with AVX2, FMA and F16C. The included CLI reads image files and emits predictions.
 
 ```sh
 python3 -m venv .venv
@@ -84,14 +85,16 @@ python3 skywiggle.py predict examples/frame0.png '点击6键'
 python3 skywiggle.py bench --paired
 ```
 
-The example asks the model to scroll, read the yellow number and point to its matching key. The expected sequence is four scrolls, a point at **(540, 492)**, then stop. The recorded images advance independently. The CLI uses canonical Chinese instructions internally.
+On Windows, run `python -m pip install -r requirements.txt`, then `scripts\build_windows.cmd` from an x64 MSVC developer prompt. Use `python` for the examples. On Windows and Mac, try `python skywiggle.py bench --paired --snapshot` to time the explicit frame-reuse API separately.
+
+The example asks the model to scroll, read the yellow number and point to its matching key. The expected sequence is four scrolls, a point at **(540, 492)**, then stop. The recorded images advance independently. The example spells out the canonical input used for this replay.
 
 [Build Windows](desktop/windows/README.md) · [Build macOS](desktop/macos/README.md) · [Visual demo](examples/replay.html) · [License](LICENSE) · [Attribution](NOTICE) · [Teacher license](docs/desktop/Qwen4.LICENSE)
 
-## What’s new in [v0.3.3](https://github.com/twu3202/SkyWiggle/releases/tag/v0.3.3)
+## What’s new in the source tree
 
-- **A faster handoff between frames.** Windows and Mac now save the image in parallel after locating the target. The next instruction can reuse visual features once every byte matches.
-- **Smarter CPU scheduling on Windows.** SkyWiggle requests high performance for its own process. Windows still chooses the cores. Explicit EcoQoS preferences stay in effect, and the system power plan stays untouched.
-- **Verified decisions.** The new desktop engines matched v0.3.2 byte for byte on all 10,800 action proposals in each paired run.
+- **Adaptive depth.** A learned exit selects one or two passes, with extra context for revisions.
+- **Faster screen updates.** Two far-apart changes can update separate regions. New commands still get fresh target checks.
+- **Short-lived reuse.** Windows keeps a single engine for the selected window for up to 30 seconds. Changing the target or stopping clears it. Each confirmation is single-use.
 
-[See the offline tests](docs/desktop/results.md#desktop-checks) · [Full changelog](CHANGELOG.md)
+[Changelog](CHANGELOG.md) · [Desktop measurements](docs/desktop/results.md)
