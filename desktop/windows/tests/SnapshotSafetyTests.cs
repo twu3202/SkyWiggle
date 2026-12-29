@@ -91,6 +91,9 @@ internal static class SnapshotSafetyTests {
             f.Commit(bound,fresh,null);
             Reject(()=>f.Commit(bound,fresh,null));
             Reject(()=>f.Bind(preview,six,false));
+            // A failed rebind must never move a spent approval back to ready.
+            Reject(()=>preview.Reuse(fresh,six,false));
+            Reject(()=>Preview.Consume(preview,fresh,six,bound.Plan,false));
         }
         using(var f=new Flow(CancellationToken.None)){
             var old=Read("frame0.png");var now=Read("frame0.png");

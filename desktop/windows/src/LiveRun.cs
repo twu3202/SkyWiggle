@@ -32,7 +32,7 @@ internal sealed class Preview {
     ActionPoint permit;
     Shot observation;
     public ActionPoint Reuse(Shot current,Command cmd,bool physical){
-        Halt.Unless(Interlocked.Exchange(ref consumed,1)==0,"The preview has already been used.");
+        Halt.Unless(Interlocked.CompareExchange(ref consumed,1,0)==0,"The preview has already been used.");
         Halt.Unless(cmd.Text==command && cmd.Direction==direction && physical==mouse &&
             age.ElapsedMilliseconds<30000 && current.Acquisition>frame.Acquisition && frame.Identical(current),
             "预览过期或画面已变，请重新预览。");

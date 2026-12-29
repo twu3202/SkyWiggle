@@ -38,6 +38,20 @@ The [receipt replay](../../desktop/windows/tests/ReceiptTests.cs) alternates Eng
 
 Each replay discarded ten warm-up commands per block. The separate-turn condition used two blocks of 60. The stream and receipt conditions each used two blocks of 120. The image changes on one request in ten, so the overall P95 is sensitive to the cost of processing changed pixels. The small changed-image subsets have higher sampling uncertainty. We interleaved the two builds in reverse order between blocks.
 
+## Repeat run after the frame and approval checks
+
+We repeated the two blocks on the same CPU, alternating build order. The tables above and the README describe the initial experiment. Each cell below reports the second experiment's median and P95 in milliseconds. Both runs include parsing. The timed tests use in-memory images and exclude capture and user confirmation.
+
+| Path | Requests per build | v0.3.3 | Adaptive |
+|---|---:|---:|---:|
+| Running stream, same image | 216 | 0.578 / 0.798 | 0.032 / 0.069 |
+| Running stream, changed image | 24 | 7.956 / 13.557 | 8.078 / 10.586 |
+| Separate command, same image | 108 | 13.430 / 18.576 | 0.795 / 1.248 |
+| Separate command, changed image | 12 | 13.649 / 17.539 | 7.133 / 11.550 |
+| Hidden control and readback, all images | 240 | 0.640 / 7.965 | 0.105 / 7.495 |
+
+The largest gains came from reusing verified pixels and keeping one engine available between commands. For a changed image in a running stream the median was slightly higher in this repeat. All 240 control readbacks matched for each build. Repeated commits were rejected.
+
 ## Where sparse updates help
 
 The [synthetic differential test](../../native/desktop_patch_test.cpp) exercised 576 frames with edge pixels, alpha-only edits, disjoint changes, tile seams, full changes and 384 additional snapshot queries. A dense control and the candidate matched on all 960 result structures and all 8,190 digit checks. The [layer test](../../native/desktop_sparse_test.cpp) compared 124,694,994 values without a bit difference under this Windows build. The incremental feature storage estimate is about 3.06 MB per active engine. It excludes the rest of the process and the raw image buffers.
