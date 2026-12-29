@@ -52,7 +52,7 @@ import CoreGraphics
             let source = CGImageSourceCreateWithURL(url as CFURL,nil)!
             let frame = try WindowFrame(target:target,source:CGImageSourceCreateImageAtIndex(source,0,nil)!)
             for digit in 1...9 {
-                let a = try await v.step("点击\(digit)键",frame.bgra)
+                let a = try await v.step("点击\(digit)键",frame)
                 let x = 180 + 181*((digit-1)%3), y = 382 + 111*(2-(digit-1)/3)
                 let hit = abs(Int(a.x)-x) <= 84 && abs(Int(a.y)-y) <= 50
                 if hit { raw += 1 }

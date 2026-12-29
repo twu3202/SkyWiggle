@@ -162,11 +162,17 @@ internal static class Win {
 }
 
 internal sealed class Shot {
+    // A clock tick can cover two captures. A late publisher cannot turn an
+    // older observation into fresh evidence by changing its arrival time.
+    static long sequence;
+    internal readonly long Acquisition=Interlocked.Increment(ref sequence);
+    internal readonly long Acquired=Stopwatch.GetTimestamp();
     public const int W=1440,H=900;
-    public readonly byte[] Data=new byte[W*H*4];
-    public Rectangle Source,Content;
-    public IntPtr Window;
-    public uint Owner;
+    // A published shot never exposes a writable alias to its pixels.
+    readonly byte[] Data=new byte[W*H*4];
+    public readonly Rectangle Source,Content;
+    public readonly IntPtr Window;
+    public readonly uint Owner;
     [DllImport("SkyVision.dll",CallingConvention=CallingConvention.Cdecl)]
     static extern int sw_resize(IntPtr src,int width,int height,int stride,[Out] byte[] output,UIntPtr size,int w,int h);
     public Shot(Bitmap source,Rectangle rect,IntPtr h,uint pid) {
@@ -179,6 +185,17 @@ internal sealed class Shot {
         try {
             Halt.Unless(sw_resize(bits.Scan0,source.Width,source.Height,bits.Stride,Data,(UIntPtr)Data.Length,w,b)==0,"不支持的画面尺寸。");
         }finally{source.UnlockBits(bits);}
+    }
+    public System.Windows.Media.Imaging.BitmapSource Preview(){
+        return System.Windows.Media.Imaging.BitmapSource.Create(W,H,96,96,
+            System.Windows.Media.PixelFormats.Bgra32,null,Data,W*4);
+    }
+    public byte[] CopyPixels(){return (byte[])Data.Clone();}
+    public int Detect(Model.Region[] found){
+        return Model.sw_regions(Data,(UIntPtr)Data.Length,found,found.Length);
+    }
+    public int Predict(IntPtr model,uint[] codes,out Model.Answer answer){
+        return Model.sw_step(model,Data,(UIntPtr)Data.Length,codes,(UIntPtr)codes.Length,out answer);
     }
     public static Shot Capture(Target t,Rectangle r) {
         using(var b=new Bitmap(r.Width,r.Height,PixelFormat.Format32bppRgb)){
@@ -265,12 +282,27 @@ internal sealed class Command {
     public static readonly string[] Numbers=Enumerable.Range(1,49).Select(Chinese).ToArray();
     static string Chinese(int i){return i<10?Digits[i]:(i<20?"":Digits[i/10])+"十"+(i%10==0?"":Digits[i%10]);}
     public static bool Negative(string value){return Regex.IsMatch(value,"不|勿|没|别|停|取消|等等|算了|不要|等一下|稍等|放弃|先等");}
+    // Only exact, successfully parsed single model commands. Never cache
+    // a literal, an OCR label, a rejection, a region or an action.
+    static readonly Dictionary<string,Command> recent=new Dictionary<string,Command>(StringComparer.Ordinal);
+    Command Copy(){return (Command)MemberwiseClone();}
     public static Command[] Read(string input) {
+        // Cache keys are ordinal and unmodified, including prefixes and suffixes.
+        // Only entries that already passed every parse and veto can be present.
+        Command known;
+        if(input!=null && input.Length<=32)
+            lock(recent)if(recent.TryGetValue(input,out known))return new[]{known.Copy()};
         Halt.Unless(input!=null && input.Length<=140 && !Negative(input),"识别到否定或停止，未执行。");
         var parts=Regex.Split(input.Trim(),@"(?:[，,；;]\s*)?(?:然后|接着)|[，,；;]");
         Halt.Unless(parts.Length>=1 && parts.Length<=4,"每次最多 4 步。");
         var list=parts.Select(Parse).ToArray();
         Halt.Unless(list.Length==1||list.All(x=>x.Direction!=0),"多步只支持滚动。点击需单独预览确认。");
+        if(list.Length==1 && list[0].Goal!=null && list[0].Literal==null && input.Length<=32){
+            lock(recent){
+                if(recent.Count>=32)recent.Clear();
+                recent[input]=list[0].Copy();
+            }
+        }
         return list;
     }
     public static Command Parse(string t){
@@ -313,25 +345,64 @@ internal sealed class ActionPoint {
 
 internal sealed class Model : IDisposable {
     [StructLayout(LayoutKind.Sequential)] public struct Region{public int x,y,w,h,color;}
-    [StructLayout(LayoutKind.Sequential)] struct Answer {
+    [StructLayout(LayoutKind.Sequential)] internal struct Answer {
         public int intent,number,query,x,y,direction,tiles,delta;
         public float probability,score;
     }
     [DllImport("SkyVision.dll",CallingConvention=CallingConvention.Cdecl)]static extern IntPtr sw_create();
     [DllImport("SkyVision.dll",CallingConvention=CallingConvention.Cdecl)]static extern void sw_destroy(IntPtr model);
-    [DllImport("SkyVision.dll",CallingConvention=CallingConvention.Cdecl)]static extern int sw_step(IntPtr m,byte[] p,UIntPtr n,uint[] goal,UIntPtr count,out Answer answer);
-    [DllImport("SkyVision.dll",CallingConvention=CallingConvention.Cdecl)]static extern int sw_regions(byte[] p,UIntPtr size,[Out] Region[] result,int cap);
+    [DllImport("SkyVision.dll",CallingConvention=CallingConvention.Cdecl)]internal static extern int sw_step(IntPtr m,byte[] p,UIntPtr n,uint[] goal,UIntPtr count,out Answer answer);
+    [DllImport("SkyVision.dll",CallingConvention=CallingConvention.Cdecl)]internal static extern int sw_regions(byte[] p,UIntPtr size,[Out] Region[] result,int cap);
+    [DllImport("SkyVision.dll",CallingConvention=CallingConvention.Cdecl)]
+    static extern ulong sw_snapshot(IntPtr engine);
+    [DllImport("SkyVision.dll",CallingConvention=CallingConvention.Cdecl)]
+    static extern int sw_retarget(IntPtr engine,ulong ticket,uint[] codes,UIntPtr length,out Answer result);
+    [DllImport("SkyVision.dll",CallingConvention=CallingConvention.Cdecl)]
+    static extern int sw_prepare_recent(IntPtr engine,ulong ticket);
     IntPtr ptr=sw_create();
+    Shot published;
+    ulong ticket;
+    // Called only by the serial prediction worker, between commands.
+    internal bool HasSnapshot(Shot image){
+        lock(this)return ptr!=IntPtr.Zero && ticket!=0 && ReferenceEquals(published,image);
+    }
+    public bool PrepareOne(Shot image){
+        lock(this){
+            return ptr!=IntPtr.Zero && ticket!=0 && ReferenceEquals(published,image)
+                && sw_prepare_recent(ptr,ticket)==1;
+        }
+    }
+    int Predict(Shot image,uint[] codes,out Answer a){
+        if(published!=null&&!published.SameSource(image)){
+            sw_destroy(ptr);
+            ptr=IntPtr.Zero;published=null;ticket=0;
+            ptr=sw_create();
+            Halt.Unless(ptr!=IntPtr.Zero,"视觉模型不可用。");
+        }
+        if(ticket!=0 && ReferenceEquals(image,published)){
+            int rc=sw_retarget(ptr,ticket,codes,(UIntPtr)codes.Length,out a);
+            if(rc==0)return rc;
+            published=null;ticket=0;
+            return rc;
+        }
+        published=null;ticket=0;
+        int status=image.Predict(ptr,codes,out a);
+        if(status==0){
+            ticket=sw_snapshot(ptr);
+            published=image;
+        }
+        return status;
+    }
     public Model(){ Halt.Unless(ptr!=IntPtr.Zero,"视觉模型不可用。"); }
     public void Dispose(){
         // Finish an in-flight prediction before joining its native workers.
-        lock(this){if(ptr!=IntPtr.Zero){sw_destroy(ptr);ptr=IntPtr.Zero;}}
+        lock(this){if(ptr!=IntPtr.Zero){sw_destroy(ptr);ptr=IntPtr.Zero;ticket=0;published=null;}}
     }
     [DllImport("SkyVision.dll",CallingConvention=CallingConvention.Cdecl)]
     static extern int sw_digit_supported(IntPtr model,int query);
     public static Region[] Regions(Shot image){
         Region[] found=new Region[128];
-        int n=sw_regions(image.Data,(UIntPtr)image.Data.Length,found,found.Length);
+        int n=image.Detect(found);
         Halt.Unless(n>=0,"无法定位区域。");return found.Take(Math.Min(n,49)).Where(r=>r.w>0 && r.h>0 && image.Content.Contains(Center(r))).ToArray();
     }
     public static Point Center(Region r){return new Point(r.x+r.w/2,r.y+r.h/2);}
@@ -394,14 +465,15 @@ internal sealed class Model : IDisposable {
         var engine=OcrEngine.TryCreateFromUserProfileLanguages();
         Halt.Unless(engine!=null,"系统未提供离线文字识别。");
         Point? candidate=null;bool fragment=false;
+        byte[] original=image.CopyPixels();
         foreach(int width in new[]{1440,960,2160}){
         int height=width*Shot.H/Shot.W;
         double factor=(double)Shot.W/width;
         if(width>OcrEngine.MaxImageDimension)continue;
-        byte[] pixels=image.Data;
+        byte[] pixels=original;
         if(width!=Shot.W){
             pixels=new byte[width*height*4];
-            var pin=GCHandle.Alloc(image.Data,GCHandleType.Pinned);
+            var pin=GCHandle.Alloc(original,GCHandleType.Pinned);
             try {
                 using(var full=new Bitmap(Shot.W,Shot.H,Shot.W*4,PixelFormat.Format32bppArgb,pin.AddrOfPinnedObject()))
                 using(var resampled=new Bitmap(width,height,PixelFormat.Format32bppArgb)){
@@ -470,9 +542,10 @@ internal sealed class Model : IDisposable {
         } else if (c.Literal!=null) {
             result.At=await Text(image,c.Literal);result.Method="系统离线文字定位";
         } else {
-            Answer a=new Answer();uint[] codes=c.Goal.Select(v=>(uint)v).ToArray();
+            Answer a=new Answer();uint[] codes=new uint[c.Goal.Length];
+            for(int i=0;i<codes.Length;i++)codes[i]=c.Goal[i];
             lock(this) {
-                Halt.Unless(ptr!=IntPtr.Zero && sw_step(ptr,image.Data,(UIntPtr)image.Data.Length,codes,(UIntPtr)codes.Length,out a)==0,"模型运行失败。");
+                Halt.Unless(ptr!=IntPtr.Zero && Predict(image,codes,out a)==0,"模型运行失败。");
                 // Check the same cached frame under the engine lock.
                 if(c.Query>=0 && c.Query<10)
                     Halt.Unless(a.intent==c.Query && a.query==c.Query && sw_digit_supported(ptr,c.Query)==1,

@@ -28,7 +28,9 @@ internal sealed class Preview {
     readonly int direction;
     readonly bool mouse;
     readonly string method;
+    int consumed;
     public ActionPoint Reuse(Shot current,Command cmd,bool physical){
+        Halt.Unless(Interlocked.Exchange(ref consumed,1)==0,"The preview has already been used.");
         Halt.Unless(cmd.Text==command && cmd.Direction==direction && physical==mouse &&
             age.ElapsedMilliseconds<30000 && frame.Identical(current),
             "预览过期或画面已变，请重新预览。");
